@@ -1,0 +1,629 @@
+/* src/components/SFWMode/TodoList.css */
+
+/* --- 1. Main Layout Grid --- */
+.todo-dashboard {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  height: 100vh;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* --- 2. Sidebar --- */
+.dashboard-sidebar {
+  background-color: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+}
+
+.app-brand h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 5px;
+}
+
+.app-brand p {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+/* --- 3. Calendar Overrides --- */
+.sleek-calendar {
+  width: 100% !important;
+  background: var(--bg-primary) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: 12px;
+  font-family: inherit !important;
+  color: var(--text-primary) !important;
+  padding: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.react-calendar__navigation button {
+  color: var(--text-primary) !important;
+  min-width: 44px;
+  background: none;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.react-calendar__navigation button:enabled:hover,
+.react-calendar__navigation button:enabled:focus {
+  background-color: var(--bg-tertiary) !important;
+  border-radius: 6px;
+}
+
+.react-calendar__month-view__weekdays {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  text-decoration: none !important;
+}
+
+.react-calendar__tile {
+  background: none;
+  color: var(--text-primary);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  padding: 12px 6px !important;
+  transition: all 0.2s;
+  position: relative; /* Required for dot indicators */
+}
+
+.react-calendar__tile:enabled:hover,
+.react-calendar__tile:enabled:focus {
+  background-color: var(--bg-tertiary) !important;
+}
+
+.react-calendar__tile--now {
+  background: var(--bg-tertiary) !important;
+  color: var(--primary-color) !important;
+  font-weight: bold;
+}
+
+.react-calendar__tile--active {
+  background: var(--primary-color) !important;
+  color: #fff !important; 
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+}
+
+.calendar-indicators {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  right: 0;
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; }
+.task-dot { background-color: var(--warning-color); }
+.event-dot { background-color: #3b82f6; } /* Blue dot for events/notes */
+.react-calendar__tile--active .dot { background-color: rgba(255,255,255,0.9); }
+
+
+/* --- 4. Main Content Area --- */
+.dashboard-main {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.day-overview {
+  background-color: var(--bg-primary);
+  padding: 25px 30px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.day-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.day-header h2 {
+  font-size: 1.8rem;
+  color: var(--text-primary);
+}
+
+.day-actions .sleek-btn {
+  font-size: 0.9rem;
+  padding: 8px 16px;
+}
+
+.day-content-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.day-section h4 {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+  letter-spacing: 0.5px;
+}
+
+.empty-day-text {
+  color: var(--text-tertiary);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.note-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.note-card.type-birthday { border-left: 3px solid var(--info-color); }
+.note-card.type-deadline { border-left: 3px solid var(--error-color); }
+.note-card.type-note { border-left: 3px solid var(--success-color); }
+
+.tasks-content {
+  flex: 1;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+  padding: 0; 
+}
+
+
+/* --- 5. CALENDAR SPECIFIC MODAL STYLING --- */
+/* Renamed to avoid clash with global generic Modal.css */
+
+.calendar-modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.2s ease;
+}
+
+.calendar-modal-content {
+  background: var(--bg-secondary);
+  width: 450px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  /* Using slideUp animation defined at the bottom */
+  animation: slideUp 0.2s ease forwards; 
+}
+
+.modal-header {
+  padding: 15px 20px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--text-primary);
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 1.5rem;
+  cursor: pointer;
+  line-height: 1;
+}
+.close-btn:hover { color: var(--text-primary); }
+
+.modal-body {
+  padding: 20px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.events-list {
+  margin-bottom: 20px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.event-item {
+  background: var(--bg-primary);
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--border-color);
+}
+
+.add-event-form h4 {
+  margin-top: 0;
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+/* Form Inputs Specific to this Modal */
+.form-row .sleek-select {
+  flex: 1;
+  min-width: 140px;
+  max-width: 180px;
+  margin-bottom: 0;
+}
+
+.form-row input[type="time"],
+.form-row input[type="date"] {
+  width: auto;
+  min-width: 100px;
+  flex: 1;
+  margin-bottom: 0;
+  padding: 8px 12px;
+}
+
+.form-row .date-input {
+  max-width: 160px;
+}
+
+.form-row .time-input {
+  max-width: 120px;
+  flex: none;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+
+/* --- 6. UNIFIED SLEEK INPUTS & BUTTONS --- */
+
+.sleek-input, 
+.sleek-select {
+  width: 100%;
+  padding: 12px 16px;
+  margin-bottom: 15px;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 8px;
+  font-size: 0.95rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.sleek-input:focus, 
+.sleek-select:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(77, 171, 247, 0.15);
+}
+
+/* ⚡ FIX: Explicitly style options to prevent flickering/transparency issues */
+.sleek-select option {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  padding: 10px;
+}
+
+/* Dropdown Arrow */
+.sleek-select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23CED4DA%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 10px auto;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+.sleek-btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+  transition: transform 0.1s, opacity 0.2s, background-color 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  text-align: center;
+}
+
+.sleek-btn.primary {
+  background-color: var(--primary-color);
+  color: #000000;
+}
+
+.sleek-btn.primary:hover {
+  background-color: var(--primary-hover);
+}
+
+.sleek-btn.outline {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: #000000;
+  font-weight: 600;
+}
+
+.sleek-btn.outline:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.sleek-btn:hover {
+  opacity: 0.9;
+}
+
+.sleek-btn:active {
+  transform: scale(0.98);
+}
+
+/* Settings Button in Sidebar */
+.settings-btn {
+  width: 100%;
+  padding: 12px 16px;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-top: auto;
+}
+
+.settings-btn:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--primary-color);
+}
+
+.checkbox-label input[type="checkbox"] {
+  accent-color: var(--primary-color);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.delete-note-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 1.2rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 4px;
+  transition: color 0.2s;
+}
+.delete-note-btn:hover {
+  color: var(--error-color);
+}
+
+.delete-note-day-btn {
+  background: none;
+  border: none;
+  font-family: inherit; 
+  font-size: 1.2rem;
+  color: var(--text-tertiary); 
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+  transition: color 0.2s;
+}
+
+.delete-note-day-btn:hover {
+  color: var(--error-color);
+}
+
+
+/* --- Animations --- */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ⚡ FIX: transform: none ensures dropdowns position correctly */
+@keyframes slideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ===== MOBILE RESPONSIVE STYLES ===== */
+
+@media screen and (max-width: 768px) {
+  .todo-dashboard {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .dashboard-sidebar {
+    width: 100%;
+    max-width: none;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+    padding: 16px;
+    gap: 12px;
+    order: 2; /* Move sidebar below main content */
+  }
+
+  .dashboard-main {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    order: 1; /* Main content first */
+  }
+
+  .app-brand {
+    text-align: center;
+  }
+
+  .app-brand h1 {
+    font-size: 1.2rem;
+  }
+
+  .app-brand p {
+    font-size: 0.75rem;
+  }
+
+  /* Compact calendar for mobile */
+  .sleek-calendar {
+    padding: 8px;
+    font-size: 0.85rem;
+  }
+
+  .react-calendar__tile {
+    padding: 8px 4px !important;
+    font-size: 0.8rem;
+  }
+
+  .react-calendar__navigation button {
+    min-width: 36px;
+    font-size: 0.9rem;
+  }
+
+  /* Compact stats on mobile */
+  .task-stats {
+    padding: 12px;
+  }
+
+  /* Day overview adjustments */
+  .day-overview {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .day-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .day-header h2 {
+    font-size: 1.3rem;
+  }
+
+  .day-actions {
+    width: 100%;
+  }
+
+  .day-actions .sleek-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .day-content-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  /* Tasks content */
+  .tasks-content {
+    padding: 0;
+    overflow: visible;
+  }
+
+  /* Modal adjustments for mobile */
+  .calendar-modal-content {
+    width: 95%;
+    max-width: none;
+    margin: 10px;
+    max-height: 90vh;
+  }
+
+  .modal-body {
+    max-height: 60vh;
+  }
+
+  /* Settings button */
+  .settings-btn {
+    padding: 14px;
+    font-size: 1rem;
+    min-height: 48px;
+  }
+}
+
+/* Extra small screens (phones like Pixel) */
+@media screen and (max-width: 480px) {
+  .todo-dashboard {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .dashboard-sidebar {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .day-overview {
+    padding: 12px;
+  }
+
+  .day-header h2 {
+    font-size: 1.1rem;
+  }
+
+  .note-card {
+    padding: 10px;
+    font-size: 0.9rem;
+  }
+
+  /* Ensure touch targets are large enough */
+  .sleek-btn,
+  .settings-btn,
+  button {
+    min-height: 44px;
+    padding: 12px 16px;
+  }
+
+  /* Form inputs */
+  .sleek-input,
+  .sleek-select {
+    padding: 14px 16px;
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+}

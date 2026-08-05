@@ -1,0 +1,146 @@
+.pin-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.pin-modal {
+  background: var(--vault-surface, #24283b);
+  border-radius: 16px;
+  padding: 32px;
+  width: 90%;
+  max-width: 360px;
+  text-align: center;
+  position: relative;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: modalSlideIn 0.3s ease;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pin-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: none;
+  border: none;
+  color: var(--vault-text, #c0caf5);
+  font-size: 24px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.pin-modal-close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.pin-modal-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+
+.pin-modal-title {
+  color: var(--vault-text, #c0caf5);
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 8px 0;
+}
+
+.pin-modal-subtitle {
+  color: var(--vault-text, #c0caf5);
+  opacity: 0.7;
+  font-size: 14px;
+  margin: 0 0 24px 0;
+  line-height: 1.4;
+}
+
+.pin-inputs {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.pin-digit {
+  width: 56px;
+  height: 64px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--vault-text, #c0caf5);
+  font-size: 24px;
+  text-align: center;
+  transition: all 0.2s;
+}
+
+.pin-digit:focus {
+  outline: none;
+  border-color: var(--vault-primary, #7c3aed);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.3);
+}
+
+.pin-digit:not(:placeholder-shown) {
+  background: rgba(124, 58, 237, 0.2);
+}
+
+.pin-error {
+  color: #f87171;
+  font-size: 14px;
+  margin: 0;
+  animation: shake 0.3s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+.pin-loading {
+  color: var(--vault-text, #c0caf5);
+  opacity: 0.7;
+  font-size: 14px;
+  margin: 0;
+}
+
+/* Mobile adjustments */
+@media screen and (max-width: 480px) {
+  .pin-modal {
+    padding: 24px;
+  }
+
+  .pin-digit {
+    width: 48px;
+    height: 56px;
+    font-size: 20px;
+  }
+
+  .pin-inputs {
+    gap: 8px;
+  }
+}

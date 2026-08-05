@@ -1,0 +1,21 @@
+[Unit]
+Description=FocusVault - Encrypted File Vault with Telegram Mini App
+Documentation=https://github.com/yourusername/focusvault
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Update this path after installation
+ExecStart=/opt/FocusVault/focusvault --no-sandbox
+# Or for AppImage:
+# ExecStart=/home/%u/Applications/FocusVault.AppImage --no-sandbox
+Restart=on-failure
+RestartSec=10
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/%u/.Xauthority
+# Ensure ngrok has time to connect before considering service ready
+TimeoutStartSec=30
+
+[Install]
+WantedBy=default.target

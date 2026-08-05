@@ -1,0 +1,45 @@
+.sfw-theme {
+  /* Modern Dark Palette - Graphite with Crisp Blue */
+  --primary-color: #4dabf7;       /* Crisp Blue (Main Action) */
+  --primary-hover: #339af0;
+  --secondary-color: #adb5bd;
+  --accent-color: #4dabf7;
+
+  /* Backgrounds */
+  --bg-primary: #18191c;       /* Deepest background (App background) */
+  --bg-secondary: #212529;     /* Component background (Cards, Sidebar) */
+  --bg-tertiary: #343a40;      /* Input fields, Hover state */
+  --bg-hover: #495057;         /* Interaction hover */
+
+  /* Text colors */
+  --text-primary: #f8f9fa;     /* Bright White Text */
+  --text-secondary: #ced4da;   /* Subtitles, Descriptions */
+  --text-tertiary: #868e96;    /* Placeholders, Muted info */
+
+  /* Borders */
+  --border-color: #343a40;
+  --border-hover: #495057;
+
+  /* Status colors */
+  --success-color: #51cf66;    /* Adjusted Green */
+  --warning-color: #ffd43b;
+  --error-color: #fa5252;      /* Adjusted Red */
+  --info-color: #4dabf7;       /* Same as primary for focus */
+
+  /* Scrollbar (Uses global styles, but ensures variables are defined) */
+  --scrollbar-track: #18191c;
+  --scrollbar-thumb: #495057;
+  --scrollbar-thumb-hover: #868e96;
+
+  /* Shadows (Subtle glow/elevation on dark background) */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.7);
+
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
