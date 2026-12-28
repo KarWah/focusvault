@@ -171,8 +171,9 @@
 }
 
 /* nudges */
-.sfw-theme .fv-ns-time {
-  width: auto;
+.sfw-theme .fv-group-row .fv-input.fv-ns-time {
+  flex: none;
+  width: 9em;
   min-width: 0;
   height: 32px;
   padding: 0 8px;
@@ -202,5 +203,20 @@
 @media (max-width: 760px) {
   .sfw-theme .fv-group-row.fv-ns-sub {
     padding-left: 58px;
+  }
+}
+
+/* Phone: rows with a time picker put the picker on its own line under the text. */
+@media (max-width: 760px) {
+  .sfw-theme .fv-group-row:has(> .fv-ns-time) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .sfw-theme .fv-group-row:has(> .fv-ns-time) > .fv-group-text {
+    flex: 1 1 calc(100% - 110px);
+  }
+  .sfw-theme .fv-group-row > .fv-input.fv-ns-time {
+    order: 10;
+    margin-left: 44px;
   }
 }

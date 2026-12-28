@@ -179,10 +179,10 @@ const TodoList = ({ onVaultRequest }) => {
   // ---------- data loading ----------
   const load = useCallback(async (quiet) => {
     try {
-      const [t, e, p] = await Promise.all([
+      const [t, e, prog] = await Promise.all([
         api.todos.list(), api.events.list(), api.progress.get().catch(() => null),
       ]);
-      if (p) setProgress(p);
+      if (prog) setProgress(prog);
       const p = pendingDelete.current;
       const skip = (kind) => (x) => !(p && p.kind === kind && p.item.id === x.id);
       setTodos((prev) => reconcile(prev, (t || []).filter(skip('todo'))));
@@ -374,7 +374,7 @@ const TodoList = ({ onVaultRequest }) => {
   }, []);
 
   // ---------- derived ----------
-  const { taskDates, eventDates, counts } = useMemo(() => {
+  const { taskDates, counts } = useMemo(() => {
     const td = new Set();
     const c = { today: 0, upcoming: 0, all: 0, completed: 0 };
     for (const k of CATEGORIES) c[`cat:${k}`] = 0;
@@ -696,11 +696,12 @@ const TodoList = ({ onVaultRequest }) => {
         />
       )}
 
-      {top3Open && (
+      {/* Wait for progress so the picker starts with today's current picks (it reads them once). */}
+      {top3Open && progress && (
         <Top3Picker
           todos={todos}
           now={now}
-          initial={progress ? progress.today.top3 : []}
+          initial={progress.today.top3}
           onSave={saveTop3}
           onClose={() => setTop3Open(false)}
         />
