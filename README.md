@@ -113,7 +113,7 @@ from the keybind when you need it.
 ## Phone & other computers (Tailscale)
 
 The server only listens on localhost. `tailscale serve` publishes it as HTTPS to **your tailnet
-only**. It is not exposed to the internet: no port forwarding, ngrok or Telegram bot is needed.
+only**. It is not exposed to the internet: no port forwarding or ngrok is needed.
 
 ```bash
 sudo pacman -S tailscale
@@ -138,8 +138,9 @@ To stop sharing: `tailscale serve --https=443 off` (or `tailscale serve reset`).
 
 ## Notifications
 
-The server sends todo and calendar reminders as **Web Push** to every device that turned them
-on. Telegram is still available as an optional fallback in the settings.
+The server sends reminders and daily nudges as **Web Push** to every device that turned them
+on. They arrive as normal system notifications (on Android with Done / Snooze buttons), even when
+the app is closed. The laptop running FocusVault must be on and online to send them.
 
 1. Open the app over the Tailscale **https** URL (push needs a secure context).
 2. On iOS, add the app to the Home Screen first and open it from there (iOS 16.4+).

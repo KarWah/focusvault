@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Smartphone, BellRing, Clock, Send, MessageCircle, ChevronRight, Info, AlarmClock, Sunrise, MoonStar, BellOff,
+  Smartphone, BellRing, Clock, Send, ChevronRight, Info, AlarmClock, Sunrise, MoonStar, BellOff,
   Trophy, Sparkles,
 } from 'lucide-react';
 import { api } from '../../api';
@@ -136,8 +136,6 @@ const NotificationSettings = ({ progressSettings, onSaveProgress, onOpenProgress
       quietStart: settings.quietStart,
       quietEnd: settings.quietEnd,
       timezone: browserTz(),
-      telegramBotToken: (settings.telegramBotToken || '').trim(),
-      telegramChatId: String(settings.telegramChatId || '').trim(),
     });
     setSettings(saved);
     setDirty(false);
@@ -164,15 +162,9 @@ const NotificationSettings = ({ progressSettings, onSaveProgress, onOpenProgress
       if (dirty) await save();
       const r = await api.notifications.test();
       const n = (r && r.sent && r.sent.push) || 0;
-      const tg = !!(r && r.sent && r.sent.telegram);
-      if (!n && !tg) {
-        setTestMsg({ ok: false, text: 'Nothing was delivered. Turn on push for this device or set up Telegram.' });
-      } else {
-        const parts = [];
-        if (n) parts.push(`${n} device${n === 1 ? '' : 's'}`);
-        if (tg) parts.push('Telegram');
-        setTestMsg({ ok: true, text: `Sent to ${parts.join(' and ')}.` });
-      }
+      setTestMsg(n
+        ? { ok: true, text: `Sent to ${n} device${n === 1 ? '' : 's'}.` }
+        : { ok: false, text: 'Nothing was delivered. Turn on push notifications for this device first.' });
     } catch (err) {
       setTestMsg({ ok: false, text: err.message });
     } finally {
@@ -384,50 +376,6 @@ const NotificationSettings = ({ progressSettings, onSaveProgress, onOpenProgress
             <h3 className="fv-group-title">Integrations</h3>
             <GoogleCalendarSettings />
 
-            {/* ---- Telegram ---- */}
-            <h3 className="fv-group-title">Fallback</h3>
-            <details className="fv-group fv-ns-details">
-              <summary className="fv-group-row">
-                <span className="fv-group-icon"><MessageCircle {...ic} /></span>
-                <span className="fv-group-text">
-                  <span className="fv-group-label">Telegram</span>
-                  <span className="fv-group-sub">
-                    {settings.telegramBotToken && settings.telegramChatId ? 'Configured' : 'Optional'}
-                  </span>
-                </span>
-                <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="fv-details-caret" />
-              </summary>
-              <div className="fv-ns-details-body">
-                <p className="fv-group-sub">
-                  Also send reminders through a Telegram bot. Create one with <strong>@BotFather</strong>{' '}
-                  (<code>/newbot</code>), message your bot once, then find your chat ID at{' '}
-                  <code>api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code>.
-                </p>
-                <label className="fv-field">
-                  <span className="fv-label">Bot token</span>
-                  <input
-                    type="password"
-                    className="fv-input"
-                    value={settings.telegramBotToken || ''}
-                    onChange={(e) => change('telegramBotToken', e.target.value)}
-                    placeholder="123456789:ABC…"
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </label>
-                <label className="fv-field">
-                  <span className="fv-label">Chat ID</span>
-                  <input
-                    className="fv-input"
-                    inputMode="numeric"
-                    value={settings.telegramChatId || ''}
-                    onChange={(e) => change('telegramChatId', e.target.value)}
-                    placeholder="123456789"
-                    autoComplete="off"
-                  />
-                </label>
-              </div>
-            </details>
           </>
         )}
 

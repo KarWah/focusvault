@@ -26,7 +26,7 @@ app.get('/api/notifications/settings', (req, res) => res.json(notify.settings())
 app.put('/api/notifications/settings', (req, res) => res.json(notify.saveSettings(req.body || {})));
 app.post('/api/notifications/test', wrap(async (req, res) => {
   const result = await notify.sendAll({ title: 'FocusVault test', body: 'Notifications are working.', tag: 'test', url: '/' });
-  if (!result.push && !result.telegram) throw new HttpError(400, 'No device is subscribed and Telegram is not configured');
+  if (!result.push) throw new HttpError(400, 'No device has push notifications turned on. Enable them under Settings → This device.');
   res.json({ ok: true, sent: result });
 }));
 app.get('/api/push/key', (req, res) => res.json({ publicKey: notify.vapidKeys().publicKey }));
