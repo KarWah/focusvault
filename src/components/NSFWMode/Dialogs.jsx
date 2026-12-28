@@ -2,6 +2,7 @@
 // State lives in a module-level store so showing a toast never re-renders the file grid.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { X, CircleCheck, CircleAlert, Info } from 'lucide-react';
+import { useBackLayer } from '../../backStack';
 import './Dialogs.css';
 
 const TOAST_ICON = { success: CircleCheck, error: CircleAlert, info: Info };
@@ -102,6 +103,7 @@ function Dialog({ dialog }) {
     dialog.resolve(result);
   };
   const cancel = () => close(dialog.kind === 'prompt' ? null : false);
+  useBackLayer(true, cancel);
   const submit = () => {
     if (dialog.kind === 'prompt') {
       const v = value.trim();

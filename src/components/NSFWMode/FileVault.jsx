@@ -17,6 +17,7 @@ import DraggableSticker from './DraggableSticker';
 import CustomFilePicker from './CustomFilePicker';
 import HiddenPinModal from './HiddenPinModal';
 import ChangePasswordModal from './ChangePasswordModal';
+import { useBackLayer, pressEscape } from '../../backStack';
 import { ThemeBackground } from './ThemeMedia';
 import {
   ToastHost, DialogHost, toast, confirmDialog, promptDialog, isDialogOpen,
@@ -703,6 +704,13 @@ const FileVault = ({ onLock }) => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [overlayOpen, exitSelect]);
+
+  // Phone Back: close the top overlay (they all close on Escape), else leave select mode / search.
+  useBackLayer(overlayOpen || selectMode || searchOpen, () => {
+    if (overlayOpen) pressEscape();
+    else if (selectMode) exitSelect();
+    else { setSearch(''); setSearchOpen(false); }
+  });
 
   // ---- theme → CSS variables (scoped to the vault root) ----
   const shown = previewTheme || theme;

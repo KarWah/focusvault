@@ -4,6 +4,7 @@ import FileVault from './components/NSFWMode/FileVault';
 import PasswordPrompt from './components/common/PasswordPrompt';
 import { api } from './api';
 import AppGate from './components/auth/AppGate';
+import { useBackLayer } from './backStack';
 import './styles/global.css';
 import './styles/sfw-theme.css';
 import './styles/nsfw-theme.css';
@@ -72,6 +73,9 @@ const Main = () => {
   );
 
   const closePrompt = useCallback(() => setPrompt(null), []);
+
+  // Back out of the vault locks it and returns to the todo list.
+  useBackLayer(view === 'vault', lockVault);
 
   // Match the browser/PWA chrome to the todo theme (the vault may set its own).
   useEffect(() => {

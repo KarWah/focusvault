@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useId } from 'react';
 import { X } from 'lucide-react';
+import { useBackLayer } from '../../backStack';
 import './Modal.css';
 
 const FOCUSABLE =
@@ -26,6 +27,8 @@ const Modal = ({
   const drag = useRef(null);
   const downOnBackdrop = useRef(false);
   const titleId = useId();
+  // Phone Back closes the dialog (when it may be dismissed) instead of leaving the app.
+  useBackLayer(!!isOpen, () => { if (dismissible) onClose(); });
 
   useEffect(() => {
     if (!isOpen) return undefined;
