@@ -3,13 +3,14 @@ import TodoList from './components/SFWMode/TodoList';
 import FileVault from './components/NSFWMode/FileVault';
 import PasswordPrompt from './components/common/PasswordPrompt';
 import { api } from './api';
+import AppGate from './components/auth/AppGate';
 import './styles/global.css';
 import './styles/sfw-theme.css';
 import './styles/nsfw-theme.css';
 
 // Always starts on the todo dashboard. The vault is reached with Ctrl+Shift+L or a
 // long-press on the "FocusVault" brand title (handled in TodoList -> onVaultRequest).
-const App = () => {
+const Main = () => {
   const [view, setView] = useState('todo'); // 'todo' | 'vault'
   const [prompt, setPrompt] = useState(null); // null | { firstTime, error }
   const viewRef = useRef(view);
@@ -100,5 +101,12 @@ const App = () => {
     </div>
   );
 };
+
+// In public (hosted) mode AppGate shows the account login before anything else.
+const App = () => (
+  <AppGate>
+    <Main />
+  </AppGate>
+);
 
 export default App;

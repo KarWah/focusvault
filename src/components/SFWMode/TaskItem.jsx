@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { Check, CalendarDays, Flag, Trash2, RotateCcw } from 'lucide-react';
+import { Check, CalendarDays, Flag, Trash2, RotateCcw, Repeat, Star } from 'lucide-react';
 import { cap, dueLabel } from './taskUtils';
+import { summarize, shortLabel } from './recurrenceUtils';
 
 const SWIPE_COMMIT = 96; // px
 const CHECK_DELAY = 360; // ms: let the check animation play before the row moves away
@@ -11,7 +12,7 @@ const I = { size: 14, strokeWidth: 1.9, 'aria-hidden': true };
  * One task row. Tap/click = edit, round check = toggle. On touch screens a horizontal swipe
  * right completes, swipe left deletes (both undoable through the toast).
  */
-const TaskItem = ({ todo, overdue, todayStr, contextDate, showCompletedDate, onToggle, onEdit, onDelete }) => {
+const TaskItem = ({ todo, overdue, todayStr, contextDate, showCompletedDate, focus, onToggle, onEdit, onDelete }) => {
   const [checking, setChecking] = useState(false);
   const rowRef = useRef(null);
   const wrapRef = useRef(null);
@@ -20,7 +21,8 @@ const TaskItem = ({ todo, overdue, todayStr, contextDate, showCompletedDate, onT
   const timer = useRef(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => setChecking(false), [todo.completed]);
+  // Recurring tasks stay open and move to their next date instead of completing.
+  useEffect(() => setChecking(false), [todo.completed, todo.dueDate]);
 
   const toggle = () => {
     if (todo.completed) {
@@ -125,7 +127,7 @@ const TaskItem = ({ todo, overdue, todayStr, contextDate, showCompletedDate, onT
         <button type="button" className="fv-task-body" onClick={() => onEdit(todo)}>
           <span className="fv-task-title">{todo.title}</span>
           {todo.description && <span className="fv-task-desc">{todo.description}</span>}
-          {(due || todo.category || doneLabel || todo.dueTime) && (
+          {(due || todo.category || doneLabel || todo.dueTime || todo.recurrence || focus) && (
             <span className="fv-task-meta">
               {doneLabel && (
                 <span className="fv-meta fv-num">
@@ -140,6 +142,18 @@ const TaskItem = ({ todo, overdue, todayStr, contextDate, showCompletedDate, onT
                     {due && todo.dueTime ? ' · ' : ''}
                     {todo.dueTime || ''}
                   </span>
+                </span>
+              )}
+              {todo.recurrence && (
+                <span className="fv-meta fv-meta-repeat" title={summarize(todo.recurrence, todo.recurAnchor || todo.dueDate)}>
+                  <Repeat {...I} />
+                  <span>{shortLabel(todo.recurrence)}</span>
+                </span>
+              )}
+              {focus && (
+                <span className="fv-meta fv-meta-focus" title="One of today's top 3">
+                  <Star {...I} />
+                  <span>Top 3</span>
                 </span>
               )}
               {todo.category && (

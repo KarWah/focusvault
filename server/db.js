@@ -31,6 +31,17 @@ db.exec(`
     endpoint TEXT PRIMARY KEY, data TEXT NOT NULL, createdAt TEXT
   );
   CREATE TABLE IF NOT EXISTS notifications_sent (key TEXT PRIMARY KEY, sentAt TEXT);
+  CREATE TABLE IF NOT EXISTS todo_completions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, todoId INTEGER NOT NULL, title TEXT,
+    occurrence TEXT, day TEXT, completedAt TEXT NOT NULL, xp INTEGER DEFAULT 0, onTime INTEGER DEFAULT 0,
+    rolled INTEGER DEFAULT 0, prevDueDate TEXT, prevDueTime TEXT, prevDueSetAt TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_completions_day ON todo_completions(day);
+  CREATE INDEX IF NOT EXISTS idx_completions_todo ON todo_completions(todoId);
+  CREATE TABLE IF NOT EXISTS xp_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, todoId INTEGER, day TEXT, xp INTEGER, at TEXT,
+    UNIQUE(kind, todoId)
+  );
 `);
 
 function addColumn(table, column, type) {
@@ -41,6 +52,10 @@ addColumn('todos', 'dueTime', 'TEXT');
 addColumn('todos', 'category', "TEXT DEFAULT 'personal'");
 addColumn('todos', 'completedAt', 'TEXT');
 addColumn('events', 'notifyTime', 'TEXT');
+addColumn('todos', 'recurrence', 'TEXT');           // JSON Recurrence (see server/recurrence.js)
+addColumn('todos', 'recurAnchor', 'TEXT');          // first date of the series (occurrence math anchor)
+addColumn('todos', 'dueSetAt', 'TEXT');             // when the due date was last set (planning bonus)
+addColumn('events', 'recurrence', 'TEXT');
 addColumn('files', 'hidden', 'INTEGER DEFAULT 0');
 addColumn('files', 'format', 'INTEGER DEFAULT 1');   // 1 = legacy whole-file GCM, 2 = chunked
 addColumn('files', 'thumbMime', 'TEXT');             // set once the thumbnail is an encrypted blob
@@ -70,17 +85,24 @@ function deleteSetting(key) {
 }
 
 // ---------- todos ----------
-const TODO_FIELDS = ['title', 'description', 'completed', 'priority', 'category', 'dueDate', 'dueTime'];
-const toTodo = (r) => r && ({ ...r, completed: !!r.completed });
+const TODO_FIELDS = ['title', 'description', 'completed', 'priority', 'category', 'dueDate', 'dueTime',
+  'recurrence', 'recurAnchor', 'dueSetAt'];
+const parseJson = (v) => { if (!v) return null; try { return JSON.parse(v); } catch { return null; } };
+const toTodo = (r) => r && ({ ...r, completed: !!r.completed, recurrence: parseJson(r.recurrence) });
+// recurrence is stored as JSON text
+const dbValue = (k, v) => (k === 'completed' || k === 'notify' ? (v ? 1 : 0)
+  : k === 'recurrence' ? (v ? JSON.stringify(v) : null) : v ?? null);
 
 const todos = {
   list: () => db.prepare('SELECT * FROM todos ORDER BY id').all().map(toTodo),
   get: (id) => toTodo(plain(db.prepare('SELECT * FROM todos WHERE id = ?').get(id))),
   create(t, source) {
-    const info = db.prepare(`INSERT INTO todos (title, description, completed, priority, category, dueDate, dueTime, createdAt)
-      VALUES (?, ?, 0, ?, ?, ?, ?, ?)`).run(
+    const now = new Date().toISOString();
+    const info = db.prepare(`INSERT INTO todos (title, description, completed, priority, category, dueDate, dueTime,
+      recurrence, recurAnchor, dueSetAt, createdAt) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       t.title, t.description ?? null, t.priority ?? 'medium', t.category ?? 'personal',
-      t.dueDate ?? null, t.dueTime ?? null, new Date().toISOString());
+      t.dueDate ?? null, t.dueTime ?? null, dbValue('recurrence', t.recurrence),
+      t.recurAnchor ?? null, t.dueSetAt ?? (t.dueDate ? now : null), now);
     const item = todos.get(Number(info.lastInsertRowid));
     emit('todo', 'create', item.id, item, source);
     return item;
@@ -89,7 +111,7 @@ const todos = {
     const current = todos.get(id);
     if (!current) return null;
     const keys = Object.keys(changes).filter(k => TODO_FIELDS.includes(k));
-    const values = keys.map(k => (k === 'completed' ? (changes[k] ? 1 : 0) : changes[k] ?? null));
+    const values = keys.map(k => dbValue(k, changes[k]));
     if ('completed' in changes && !!changes.completed !== current.completed) {
       keys.push('completedAt');
       values.push(changes.completed ? new Date().toISOString() : null);
@@ -109,16 +131,17 @@ const todos = {
 };
 
 // ---------- events ----------
-const EVENT_FIELDS = ['title', 'date', 'type', 'notify', 'notifyTime'];
-const toEvent = (r) => r && ({ ...r, notify: !!r.notify });
+const EVENT_FIELDS = ['title', 'date', 'type', 'notify', 'notifyTime', 'recurrence'];
+const toEvent = (r) => r && ({ ...r, notify: !!r.notify, recurrence: parseJson(r.recurrence) });
 
 const events = {
   list: () => db.prepare('SELECT * FROM events ORDER BY date, id').all().map(toEvent),
   get: (id) => toEvent(plain(db.prepare('SELECT * FROM events WHERE id = ?').get(id))),
   create(e, source) {
-    const info = db.prepare(`INSERT INTO events (title, date, type, notify, notifyTime, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?)`).run(
-      e.title, e.date, e.type ?? 'note', e.notify ? 1 : 0, e.notifyTime ?? null, new Date().toISOString());
+    const info = db.prepare(`INSERT INTO events (title, date, type, notify, notifyTime, recurrence, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+      e.title, e.date, e.type ?? 'note', e.notify ? 1 : 0, e.notifyTime ?? null,
+      dbValue('recurrence', e.recurrence), new Date().toISOString());
     const item = events.get(Number(info.lastInsertRowid));
     emit('event', 'create', item.id, item, source);
     return item;
@@ -127,7 +150,7 @@ const events = {
     if (!events.get(id)) return null;
     const keys = Object.keys(changes).filter(k => EVENT_FIELDS.includes(k));
     if (keys.length) {
-      const values = keys.map(k => (k === 'notify' ? (changes[k] ? 1 : 0) : changes[k] ?? null));
+      const values = keys.map(k => dbValue(k, changes[k]));
       db.prepare(`UPDATE events SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`).run(...values, id);
     }
     const item = events.get(id);
@@ -211,4 +234,33 @@ const sent = {
   prune: () => db.prepare('DELETE FROM notifications_sent WHERE sentAt < ?').run(new Date(Date.now() - 30 * 864e5).toISOString()),
 };
 
-module.exports = { db, getSetting, setSetting, deleteSetting, todos, events, files, stickers, push, sent };
+// ---------- progression (see server/progress.js) ----------
+// todo_completions: one row per completed task/occurrence (XP + history; kept when the task is deleted).
+// xp_events: XP not tied to a completion (e.g. 'schedule'), at most once per (kind, todoId).
+const completions = {
+  add(c) {
+    const info = db.prepare(`INSERT INTO todo_completions (todoId, title, occurrence, day, completedAt, xp, onTime,
+      rolled, prevDueDate, prevDueTime, prevDueSetAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      c.todoId, c.title ?? null, c.occurrence ?? null, c.day, c.completedAt, c.xp | 0, c.onTime ? 1 : 0,
+      c.rolled ? 1 : 0, c.prevDueDate ?? null, c.prevDueTime ?? null, c.prevDueSetAt ?? null);
+    return Number(info.lastInsertRowid);
+  },
+  setRolled: (id, rolled) => db.prepare('UPDATE todo_completions SET rolled = ? WHERE id = ?').run(rolled ? 1 : 0, id),
+  remove: (id) => db.prepare('DELETE FROM todo_completions WHERE id = ?').run(id),
+  latestFor: (todoId) => plain(db.prepare('SELECT * FROM todo_completions WHERE todoId = ? ORDER BY id DESC LIMIT 1').get(todoId)),
+  findOccurrence: (todoId, occurrence) => plain(db.prepare(
+    'SELECT * FROM todo_completions WHERE todoId = ? AND occurrence IS ? ORDER BY id DESC LIMIT 1').get(todoId, occurrence)),
+  totalXp: () => db.prepare('SELECT COALESCE(SUM(xp), 0) AS s FROM todo_completions').get().s,
+  sinceDay: (day) => db.prepare('SELECT * FROM todo_completions WHERE day >= ? ORDER BY id').all(day).map(plain),
+  onDay: (day) => db.prepare('SELECT * FROM todo_completions WHERE day = ? ORDER BY id').all(day).map(plain),
+  recent: (limit) => db.prepare('SELECT * FROM todo_completions WHERE xp > 0 ORDER BY id DESC LIMIT ?').all(limit).map(plain),
+};
+const xpEvents = {
+  add: (e) => db.prepare('INSERT OR IGNORE INTO xp_events (kind, todoId, day, xp, at) VALUES (?, ?, ?, ?, ?)')
+    .run(e.kind, e.todoId ?? null, e.day, e.xp | 0, e.at).changes > 0,
+  totalXp: () => db.prepare('SELECT COALESCE(SUM(xp), 0) AS s FROM xp_events').get().s,
+  dayXp: (kind, day) => db.prepare('SELECT COALESCE(SUM(xp), 0) AS s FROM xp_events WHERE kind = ? AND day = ?').get(kind, day).s,
+  sinceDay: (day) => db.prepare('SELECT * FROM xp_events WHERE day >= ?').all(day).map(plain),
+};
+
+module.exports = { db, getSetting, setSetting, deleteSetting, todos, events, files, stickers, push, sent, completions, xpEvents };

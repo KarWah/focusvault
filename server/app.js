@@ -21,17 +21,19 @@ fs.mkdirSync(config.UPLOAD_DIR, { recursive: true, mode: 0o700 });
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 'loopback'); // tailscale serve proxies from 127.0.0.1 and sets X-Forwarded-*
+// tailscale serve / a reverse proxy sets X-Forwarded-*; only trust it from configured peers.
+app.set('trust proxy', /^\d+$/.test(config.TRUST_PROXY) ? Number(config.TRUST_PROXY) : config.TRUST_PROXY);
 
-// ---------- helpers ----------const { HttpError, isLocal, isLoopbackPeer } = require('./http');
+const { isLocal } = require('./http');
+const appauth = require('./appauth');
 
 // ---------- global middleware ----------
 // Host allowlist: blocks DNS-rebinding attacks from web pages opened in a local browser.
+// req.hostname honours X-Forwarded-Host only from trusted proxies.
 app.use((req, res, next) => {
-  const host = (req.headers['x-forwarded-host'] && isLoopbackPeer(req) ? req.headers['x-forwarded-host'] : req.headers.host || '')
-    .toLowerCase().replace(/:\d+$/, '');
-  const ok = host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
-    || host.endsWith('.ts.net') || config.EXTRA_HOSTS.includes(host);
+  const host = String(req.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  const loopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  const ok = loopback || config.EXTRA_HOSTS.includes(host) || (!config.PUBLIC && host.endsWith('.ts.net'));
   if (!ok) return res.status(421).json({ error: 'Host not allowed' });
   next();
 });
@@ -56,6 +58,47 @@ app.use('/api', (req, res, next) => {
 // ---------- general ----------
 app.get('/api/client', (req, res) => res.json({ local: isLocal(req) }));
 app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+// ---------- app login (public mode only) ----------
+// First-run account creation needs a one-time setup code printed to the server log (or set via
+// FOCUSVAULT_SETUP_CODE), so nobody who finds a fresh deployment first can claim it.
+const setupCode = config.PUBLIC && !appauth.isSetUp()
+  ? (process.env.FOCUSVAULT_SETUP_CODE || require('crypto').randomBytes(5).toString('hex'))
+  : null;
+if (setupCode && !process.env.FOCUSVAULT_SETUP_CODE) console.log(`First run: create your account in the app with setup code ${setupCode}`);
+
+app.get('/api/auth/status', (req, res) => res.json({
+  required: config.PUBLIC, loggedIn: !config.PUBLIC || appauth.sessionValid(req), setup: !config.PUBLIC || appauth.isSetUp(),
+}));
+app.post('/api/auth/setup', async (req, res) => {
+  if (!config.PUBLIC) return res.status(404).json({ error: 'Not in public mode' });
+  if (appauth.isSetUp()) return res.status(409).json({ error: 'Account already exists' });
+  const a = Buffer.from(String(req.body?.setupCode || '')), b = Buffer.from(setupCode || '');
+  if (!setupCode || a.length !== b.length || !require('crypto').timingSafeEqual(a, b)) {
+    return res.status(403).json({ error: 'Wrong setup code (see the server log)' });
+  }
+  await appauth.setup(req.body?.username, req.body?.password);
+  appauth.startSession(req, res);
+  res.json({ ok: true });
+});
+app.post('/api/auth/login', async (req, res) => {
+  if (!config.PUBLIC) return res.json({ ok: true });
+  await appauth.login(req.body?.username, req.body?.password);
+  appauth.startSession(req, res);
+  res.json({ ok: true });
+});
+app.post('/api/auth/logout', (req, res) => {
+  appauth.endSession(req, res);
+  res.json({ ok: true });
+});
+
+// Everything else under /api needs the app session in public mode. The Google OAuth callback is
+// a cross-site redirect (SameSite=Strict cookies are not sent); it is protected by state + PKCE.
+const OPEN = new Set(['/api/health', '/api/auth/status', '/api/google/callback']);
+app.use('/api', (req, res, next) => {
+  if (!config.PUBLIC || OPEN.has(req.originalUrl.split('?')[0]) || appauth.sessionValid(req)) return next();
+  res.status(401).json({ error: 'Please log in', code: 'app_login' });
+});
 
 for (const mod of ['todos', 'notifications', 'google', 'vault', 'theme', 'local']) require(`./routes/${mod}`)(app);
 app.all('/api/*splat', (req, res) => res.status(404).json({ error: 'Not found' }));

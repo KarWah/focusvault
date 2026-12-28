@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { CalendarDays, Clock, Bell, Shapes, Trash2, X } from 'lucide-react';
+import { CalendarDays, Clock, Bell, Shapes, Trash2, X, Repeat } from 'lucide-react';
+import RepeatPicker from './RepeatPicker';
 import Modal from '../common/Modal';
 import Switch from './Switch';
 import { EVENT_TYPES } from './taskUtils';
@@ -16,7 +17,10 @@ const CalendarModal = ({ event, date, onSave, onDelete, onClose }) => {
     date: event ? event.date : date,
     notify: event ? !!event.notify : false,
     notifyTime: (event && event.notifyTime) || '',
+    recurrence: (event && event.recurrence) || null,
   }));
+  // Birthdays repeat yearly unless the user chose otherwise.
+  const [repeatTouched, setRepeatTouched] = useState(editing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -31,7 +35,10 @@ const CalendarModal = ({ event, date, onSave, onDelete, onClose }) => {
     setError('');
     try {
       await onSave(
-        { title, type: form.type, date: form.date, notify: form.notify, notifyTime: form.notifyTime || null },
+        {
+          title, type: form.type, date: form.date, notify: form.notify, notifyTime: form.notifyTime || null,
+          recurrence: form.recurrence || null,
+        },
         editing ? event.id : undefined
       );
       onClose();
@@ -91,7 +98,10 @@ const CalendarModal = ({ event, date, onSave, onDelete, onClose }) => {
                     role="radio"
                     aria-checked={form.type === value}
                     className={`fv-seg-btn type-${value}${form.type === value ? ' on' : ''}`}
-                    onClick={() => patch({ type: value })}
+                    onClick={() => patch({
+                      type: value,
+                      ...(!repeatTouched ? { recurrence: value === 'birthday' ? { freq: 'yearly', interval: 1 } : null } : {}),
+                    })}
                   >
                     <Icon size={14} strokeWidth={1.9} aria-hidden="true" />
                     {label}
@@ -111,6 +121,18 @@ const CalendarModal = ({ event, date, onSave, onDelete, onClose }) => {
                 onChange={(e) => patch({ date: e.target.value })}
                 aria-label="Date"
                 required
+              />
+            </div>
+          </div>
+
+          <div className="fv-prop fv-prop-top">
+            <span className="fv-prop-label"><Repeat {...ic} /> Repeat</span>
+            <div className="fv-prop-control">
+              <RepeatPicker
+                value={form.recurrence}
+                onChange={(recurrence) => { setRepeatTouched(true); patch({ recurrence }); }}
+                anchor={form.date}
+                modes={['never', 'weekly', 'monthly', 'yearly', 'custom']}
               />
             </div>
           </div>

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { CalendarDays, Clock, Flag, Tag, Trash2, X } from 'lucide-react';
+import { CalendarDays, Clock, Flag, Tag, Trash2, X, Repeat } from 'lucide-react';
 import Modal from '../common/Modal';
-import { PRIORITIES, CATEGORIES, cap, addDays } from './taskUtils';
+import { PRIORITIES, CATEGORIES, cap, addDays, dueLabel } from './taskUtils';
+import RepeatPicker from './RepeatPicker';
+import { firstOnOrAfter } from './recurrenceUtils';
 import './TaskForm.css';
 
 const ic = { size: 16, strokeWidth: 1.75, 'aria-hidden': true };
@@ -16,6 +18,7 @@ const TaskForm = ({ todo, initial = {}, today, onSave, onDelete, onClose }) => {
     category: (todo ? todo.category : initial.category) || 'personal',
     dueDate: (todo ? todo.dueDate : initial.dueDate) || '',
     dueTime: (todo ? todo.dueTime : initial.dueTime) || '',
+    recurrence: (todo ? todo.recurrence : initial.recurrence) || null,
   }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -41,6 +44,7 @@ const TaskForm = ({ todo, initial = {}, today, onSave, onDelete, onClose }) => {
           category: form.category,
           dueDate: form.dueDate || null,
           dueTime: (form.dueDate && form.dueTime) || null,
+          recurrence: form.recurrence || null,
         },
         editing ? todo.id : undefined
       );
@@ -157,6 +161,23 @@ const TaskForm = ({ todo, initial = {}, today, onSave, onDelete, onClose }) => {
                 )}
               </div>
               {!form.dueDate && <span className="fv-prop-hint">Set a date first</span>}
+            </div>
+          </div>
+
+          <div className="fv-prop fv-prop-top">
+            <span className="fv-prop-label"><Repeat {...ic} /> Repeat</span>
+            <div className="fv-prop-control">
+              <RepeatPicker
+                value={form.recurrence}
+                onChange={(recurrence) => patch({ recurrence })}
+                anchor={form.dueDate || (form.recurrence ? firstOnOrAfter(form.recurrence, today, today) : today)}
+                today={today}
+              />
+              {form.recurrence && !form.dueDate && (
+                <span className="fv-prop-hint">
+                  Starts {dueLabel(firstOnOrAfter(form.recurrence, today, today) || today, today).toLowerCase()}
+                </span>
+              )}
             </div>
           </div>
 

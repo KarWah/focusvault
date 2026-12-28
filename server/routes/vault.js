@@ -46,6 +46,11 @@ app.post('/api/vault/lock', (req, res) => {
 });
 
 
+app.post('/api/vault/password', requireSession, wrap(async (req, res) => {
+  await auth.changePassword(req.session.token, req.body?.current, req.body?.next);
+  res.json({ ok: true });
+}));
+
 app.post('/api/vault/pin', requireSession, wrap(async (req, res) => {
   if (auth.hasPin() && !req.session.hiddenUnlocked) throw new HttpError(403, 'Unlock private files first');
   await auth.setPin(req.body?.pin);
