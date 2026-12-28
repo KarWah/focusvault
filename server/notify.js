@@ -1,7 +1,9 @@
-// Reminder + nudge scheduler: Web Push to subscribed devices, Telegram as an optional fallback.
-const https = require('https');
+// Reminder + nudge scheduler: Web Push to subscribed devices (native notifications on the phone/desktop).
 const webpush = require('web-push');
-const { getSetting, setSetting, todos, events, push, sent, completions } = require('./db');
+const { getSetting, setSetting, deleteSetting, todos, events, push, sent, completions } = require('./db');
+
+// Telegram support was removed: forget any bot token / chat id saved by older versions.
+for (const k of ['telegramBotToken', 'telegramChatId']) deleteSetting(k);
 
 function vapidKeys() {
   let keys = getSetting('vapidKeys');
@@ -41,8 +43,6 @@ function settings() {
     quietStart: g('quietStart'),
     quietEnd: g('quietEnd'),
     timezone: progress.timeZone(),
-    telegramBotToken: getSetting('telegramBotToken', '') || '',
-    telegramChatId: getSetting('telegramChatId', '') || '',
   };
 }
 
@@ -60,30 +60,7 @@ function saveSettings(s) {
     setSetting(k, s[k]);
   }
   if (s.timezone !== undefined && s.timezone !== null && s.timezone !== '') progress.setTimeZone(s.timezone);
-  if ('telegramBotToken' in s) setSetting('telegramBotToken', String(s.telegramBotToken || '').trim());
-  if ('telegramChatId' in s) setSetting('telegramChatId', String(s.telegramChatId || '').trim());
   return settings();
-}
-
-const escapeHtml = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-
-function telegram(token, chatId, text) {
-  return new Promise((resolve, reject) => {
-    const body = JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' });
-    const req = https.request({
-      hostname: 'api.telegram.org', path: `/bot${token}/sendMessage`, method: 'POST', timeout: 10000,
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
-    }, (res) => {
-      let data = '';
-      res.on('data', (c) => { data += c; });
-      res.on('end', () => {
-        try { const r = JSON.parse(data); r.ok ? resolve() : reject(new Error(r.description || 'Telegram error')); } catch (e) { reject(e); }
-      });
-    });
-    req.on('timeout', () => req.destroy(new Error('Telegram timeout')));
-    req.on('error', reject);
-    req.end(body);
-  });
 }
 
 // payload: { title, body, tag, url, actions?: [{action, title}], todoId? }
@@ -102,17 +79,7 @@ async function sendAll(payload) {
       else console.warn(`push failed: ${e.statusCode || ''} ${e.message}`);
     }
   }
-  const s = settings();
-  let tg = false;
-  if (s.telegramBotToken && s.telegramChatId) {
-    try {
-      await telegram(s.telegramBotToken, s.telegramChatId, `<b>${escapeHtml(payload.title)}</b>\n${escapeHtml(payload.body)}`);
-      tg = true;
-    } catch (e) {
-      console.warn(`telegram failed: ${e.message}`);
-    }
-  }
-  return { push: pushed, telegram: tg };
+  return { push: pushed };
 }
 
 const mins = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };

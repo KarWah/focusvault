@@ -70,13 +70,13 @@ Theme    { colors:{primary,secondary,accent,background,surface,text},
 | DELETE | /api/events/:id | – | `{ok:true}` |
 
 ### Notifications (no vault auth)
-Reminders are sent by the server (Web Push to subscribed devices; optional Telegram as a fallback).
+Reminders are sent by the server as Web Push to subscribed devices (native OS notifications).
 | GET | /api/notifications/settings | – | `NotificationSettings` (see "Nudges") |
 | PUT | /api/notifications/settings | subset of the above | same |
 | GET | /api/push/key | – | `{publicKey}` (VAPID, base64url) |
 | POST | /api/push/subscribe | `{subscription}` (PushSubscription JSON) | `{ok:true}` |
 | POST | /api/push/unsubscribe | `{endpoint}` | `{ok:true}` |
-| POST | /api/notifications/test | – | `{ok:true, sent:{push:n, telegram:boolean}}` |
+| POST | /api/notifications/test | – | `{ok:true, sent:{push:n}}`; 400 if no device is subscribed |
 
 ### Vault auth
 | GET | /api/vault/status | – | `{setup:boolean, unlocked:boolean, hiddenUnlocked:boolean, hasPin:boolean}` (setup=false → no password yet) |
@@ -199,7 +199,7 @@ browser's zone when saving notification settings; default: the server's zone).
 ```
 NotificationSettings { enabled, reminderEnabled, reminderMinutes, atDue,
   morningEnabled (true), morningTime ('08:30'), eveningEnabled (false), eveningTime ('20:30'),
-  quietEnabled (true), quietStart ('22:00'), quietEnd ('07:30'), timezone, telegramBotToken, telegramChatId }
+  quietEnabled (true), quietStart ('22:00'), quietEnd ('07:30'), timezone }
 ```
 - Morning plan: "N tasks today (M overdue)" + "pick your top 3" → `/?view=today&top3=1`. Overdue tasks
   are only mentioned here (no separate pushes). Sent within 3 h of its time.
