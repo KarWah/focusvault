@@ -1,151 +1,130 @@
 import React, { useState } from 'react';
-import './TodoList.css'; 
+import Modal from '../common/Modal';
+import { EVENT_TYPES } from './taskUtils';
+import './TaskForm.css';
 
-const CalendarModal = ({ date, events, onClose, onSave, onDelete }) => {
-  const [note, setNote] = useState('');
-  const [type, setType] = useState('note');
-  const [notify, setNotify] = useState(false);
-  const [notifyTime, setNotifyTime] = useState('09:00');
+/** Create/edit a calendar note. onSave(data, id?) returns a promise. */
+const CalendarModal = ({ event, date, onSave, onClose }) => {
+  const editing = !!event;
+  const [form, setForm] = useState(() => ({
+    title: event ? event.title : '',
+    type: event ? event.type : 'note',
+    date: event ? event.date : date,
+    notify: event ? !!event.notify : false,
+    notifyTime: (event && event.notifyTime) || '',
+  }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
-  // Helper to get local date string (avoids timezone issues)
-  const getLocalDateString = (d) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  // Store as YYYY-MM-DD internally
-  const [selectedDate, setSelectedDate] = useState(getLocalDateString(date));
-
-  // Display value in YY/MM/DD format
-  const [dateInput, setDateInput] = useState(() => {
-    const yy = String(date.getFullYear()).slice(-2);
-    const mm = String(date.getMonth() + 1).padStart(2, '0');
-    const dd = String(date.getDate()).padStart(2, '0');
-    return `${yy}/${mm}/${dd}`;
-  });
-
-  const dateStr = getLocalDateString(date);
-  const dayEvents = events.filter(e => e.date === dateStr);
-
-  // Format date as YY/MM/DD for display (from YYYY-MM-DD string)
-  const formatDateDisplay = (dateString) => {
-    if (!dateString) return '';
-    // Parse directly from string to avoid timezone issues
-    const [year, month, day] = dateString.split('-');
-    const yy = year.slice(-2);
-    return `${yy}/${month}/${day}`;
-  };
-
-  // Parse YY/MM/DD input to YYYY-MM-DD
-  const handleDateInput = (value) => {
-    setDateInput(value);
-
-    // Try to parse YY/MM/DD format
-    const match = value.match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
-    if (match) {
-      const [, yy, mm, dd] = match;
-      const year = 2000 + parseInt(yy);
-      const isoDate = `${year}-${mm}-${dd}`;
-      setSelectedDate(isoDate);
-    }
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSave({
-      date: selectedDate,
-      title: note,
-      type,
-      notify,
-      notifyTime: notify ? notifyTime : null,
-    });
-    setNote('');
-    setNotify(false);
-    setNotifyTime('09:00');
-    setSelectedDate(dateStr);
-    setDateInput(formatDateDisplay(dateStr));
+    const title = form.title.trim();
+    if (!title) return setError('Please enter a title.');
+    if (!form.date) return setError('Please pick a date.');
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(
+        {
+          title,
+          type: form.type,
+          date: form.date,
+          notify: form.notify,
+          notifyTime: form.notifyTime || null,
+        },
+        editing ? event.id : undefined
+      );
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Could not save the note.');
+      setSaving(false);
+    }
+    return undefined;
   };
+
+  const footer = (
+    <>
+      <button type="button" className="fv-btn fv-btn-secondary" onClick={onClose}>
+        Cancel
+      </button>
+      <button type="submit" form="fv-note-form" className="fv-btn fv-btn-primary" disabled={saving}>
+        {saving ? 'Saving…' : editing ? 'Save' : 'Add note'}
+      </button>
+    </>
+  );
 
   return (
-    /* CHANGED: specific class name to avoid collision with generic Modal */
-    <div className="calendar-modal-overlay" onClick={onClose}>
-      <div className="calendar-modal-content" onClick={e => e.stopPropagation()}>
-        
-        <div className="modal-header">
-          <h3>{formatDateDisplay(dateStr)} - {date.toLocaleDateString(undefined, { weekday: 'long' })}</h3>
-          <button className="close-btn" onClick={onClose}>×</button>
+    <Modal isOpen onClose={onClose} title={editing ? 'Edit note' : 'New note'} footer={footer}>
+      <form id="fv-note-form" className="fv-form" onSubmit={handleSubmit} noValidate>
+        <label className="fv-field">
+          <span className="fv-label">Title</span>
+          <input
+            data-autofocus
+            className="fv-input"
+            value={form.title}
+            onChange={set('title')}
+            placeholder="e.g. Dentist, Mom's birthday…"
+            maxLength={200}
+          />
+        </label>
+
+        <div className="fv-form-row">
+          <label className="fv-field">
+            <span className="fv-label">Type</span>
+            <select className="fv-select" value={form.type} onChange={set('type')}>
+              {EVENT_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.icon} {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="fv-field">
+            <span className="fv-label">Date</span>
+            <input type="date" className="fv-input" value={form.date} onChange={set('date')} required />
+          </label>
         </div>
 
-        <div className="modal-body">
-          {/* Existing Events List */}
-          <div className="events-list">
-            {dayEvents.length === 0 && <p className="text-muted">No notes for this day.</p>}
-            {dayEvents.map(event => (
-              <div key={event.id} className={`event-item type-${event.type}`}>
-                <div className="event-info">
-                  <span className="event-badge">{event.type}</span>
-                  <span>{event.title}</span>
-                </div>
-                <button onClick={() => onDelete(event.id)} className="delete-note-btn">×</button>
-              </div>
-            ))}
-          </div>
+        <label className="fv-inline-check">
+          <input
+            type="checkbox"
+            className="fv-check"
+            checked={form.notify}
+            onChange={(e) => setForm((f) => ({ ...f, notify: e.target.checked }))}
+          />
+          Send me a reminder
+        </label>
 
-          {/* Add New Event Form */}
-          <form onSubmit={handleSubmit} className="add-event-form">
-            <h4>Add Note</h4>
+        <div className="fv-field">
+          <label className="fv-label" htmlFor="fv-note-time">
+            Time {form.notify ? '(reminder at 09:00 if empty)' : '(optional)'}
+          </label>
+          <div className="fv-clearable">
             <input
-              type="text"
-              value={note}
-              onChange={e => setNote(e.target.value)}
-              placeholder="Enter note or event..."
-              required
-              className="sleek-input"
+              id="fv-note-time"
+              type="time"
+              className="fv-input"
+              value={form.notifyTime}
+              onChange={set('notifyTime')}
             />
-
-            <div className="form-row">
-              <input
-                type="text"
-                value={dateInput}
-                onChange={e => handleDateInput(e.target.value)}
-                placeholder="YY/MM/DD"
-                className="sleek-input date-input"
-                maxLength={8}
-              />
-              <select value={type} onChange={e => setType(e.target.value)} className="sleek-select">
-                <option value="note">📝 Note</option>
-                <option value="birthday">🎂 Birthday</option>
-                <option value="deadline">⚠️ Deadline</option>
-              </select>
-            </div>
-
-            <div className="form-row">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={notify}
-                  onChange={e => setNotify(e.target.checked)}
-                />
-                Notify me
-              </label>
-
-              {notify && (
-                <input
-                  type="time"
-                  value={notifyTime}
-                  onChange={e => setNotifyTime(e.target.value)}
-                  className="sleek-input time-input"
-                />
-              )}
-            </div>
-
-            <button type="submit" className="sleek-btn primary">Add Entry</button>
-          </form>
+            {form.notifyTime && (
+              <button
+                type="button"
+                className="fv-icon-btn"
+                aria-label="Clear time"
+                onClick={() => setForm((f) => ({ ...f, notifyTime: '' }))}
+              >
+                ×
+              </button>
+            )}
+          </div>
         </div>
-      </div>
-    </div>
+
+        {error && <p className="fv-form-error" role="alert">{error}</p>}
+      </form>
+    </Modal>
   );
 };
 

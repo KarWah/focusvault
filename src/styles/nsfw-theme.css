@@ -1,45 +1,38 @@
+/* Vault ("nsfw") theme wrapper. App.jsx puts .nsfw-theme around <FileVault>.
+   The vault's own colors come from the user theme (set inline on .vlt-root as --v-*);
+   these are only defaults/fallbacks. The vault manages its own scrolling. */
 .nsfw-theme {
-  /* Dark, stylized color palette */
-  --primary-color: #a855f7;
-  --primary-hover: #9333ea;
-  --secondary-color: #6b7280;
-  --accent-color: #ec4899;
+  --v-primary: #7c3aed;
+  --v-secondary: #4f46e5;
+  --v-accent: #ec4899;
+  --v-bg: #1a1b26;
+  --v-surface-solid: #24283b;
+  --v-text: #c0caf5;
 
-  /* Backgrounds */
-  --bg-primary: #0f0f0f;
-  --bg-secondary: #1a1a1a;
-  --bg-tertiary: #262626;
-  --bg-hover: #333333;
-
-  /* Text colors */
-  --text-primary: #f5f5f5;
-  --text-secondary: #d4d4d4;
-  --text-tertiary: #a3a3a3;
-
-  /* Borders */
-  --border-color: #404040;
-  --border-hover: #525252;
-
-  /* Status colors */
-  --success-color: #10b981;
-  --warning-color: #f59e0b;
+  /* legacy names still used by some shared styles */
+  --primary-color: var(--v-primary);
+  --accent-color: var(--v-accent);
+  --bg-primary: var(--v-bg);
+  --bg-secondary: var(--v-surface-solid);
+  --text-primary: var(--v-text);
+  --border-color: rgba(255, 255, 255, 0.12);
   --error-color: #ef4444;
-  --info-color: #06b6d4;
+  --success-color: #10b981;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
 
-  /* Scrollbar */
-  --scrollbar-track: #1a1a1a;
-  --scrollbar-thumb: #404040;
-  --scrollbar-thumb-hover: #525252;
-
-  /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.7);
-
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
   width: 100%;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+  background-color: var(--v-bg);
+  color: var(--v-text);
+  color-scheme: dark;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+.nsfw-theme > .vlt-root { flex: 1; }

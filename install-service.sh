@@ -1,119 +1,65 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Install the FocusVault server as a systemd *user* service and the toggle script.
+# Nothing is enabled or started automatically — the commands to do so are printed at the end.
+set -euo pipefail
 
-# FocusVault Service Installation Script
-# Installs systemd service for autostart on login
+REPO_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+UNIT_FILE="$UNIT_DIR/focusvault.service"
+BIN_DIR="$HOME/.local/bin"
+NODE_BIN="$(command -v node || true)"
 
-set -e
+if [ -z "$NODE_BIN" ]; then
+    echo "Error: node not found in PATH (Node 22.5+ required for node:sqlite; v26 recommended)." >&2
+    exit 1
+fi
+NODE_BIN="$(readlink -f "$NODE_BIN")"
 
-echo "=========================================="
-echo "   FocusVault Service Installation"
-echo "=========================================="
-echo ""
-
-# Get the directory where this script is located
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-STARTUP_SCRIPT="${SCRIPT_DIR}/start-focusvault.sh"
-
-if [ ! -f "$STARTUP_SCRIPT" ]; then
-    echo "Error: start-focusvault.sh not found at $STARTUP_SCRIPT"
+if [ ! -f "$REPO_DIR/server/index.js" ]; then
+    echo "Error: $REPO_DIR/server/index.js not found." >&2
     exit 1
 fi
 
-chmod +x "$STARTUP_SCRIPT"
-echo "Using startup script: $STARTUP_SCRIPT"
-
-# Create systemd user directory if it doesn't exist
-mkdir -p ~/.config/systemd/user
-
-# Capture current display environment for the service
-CURRENT_DISPLAY="${DISPLAY:-:0}"
-CURRENT_XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
-CURRENT_WAYLAND="${WAYLAND_DISPLAY:-}"
-CURRENT_XDG_RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-
-echo ""
-echo "Detected display environment:"
-echo "  DISPLAY=$CURRENT_DISPLAY"
-echo "  XAUTHORITY=$CURRENT_XAUTHORITY"
-[ -n "$CURRENT_WAYLAND" ] && echo "  WAYLAND_DISPLAY=$CURRENT_WAYLAND"
-echo ""
-
-# Create the service file
-cat > ~/.config/systemd/user/focusvault.service << EOF
-[Unit]
-Description=FocusVault - Encrypted File Vault with Telegram Mini App
-After=network-online.target graphical-session.target
-Wants=network-online.target
-
-[Service]
-Type=simple
-WorkingDirectory=${SCRIPT_DIR}
-ExecStart=${STARTUP_SCRIPT}
-Restart=on-failure
-RestartSec=10
-# Display configuration captured at install time
-Environment=DISPLAY=${CURRENT_DISPLAY}
-Environment=XAUTHORITY=${CURRENT_XAUTHORITY}
-Environment=XDG_RUNTIME_DIR=${CURRENT_XDG_RUNTIME}
-Environment=PATH=/usr/local/bin:/usr/bin:/bin:${HOME}/.local/bin:${HOME}/.npm-global/bin
-EOF
-
-# Add Wayland support if running under Wayland
-if [ -n "$CURRENT_WAYLAND" ]; then
-    sed -i "/XDG_RUNTIME_DIR/a Environment=WAYLAND_DISPLAY=${CURRENT_WAYLAND}" ~/.config/systemd/user/focusvault.service
+if [ ! -f "$REPO_DIR/dist/index.html" ]; then
+    echo "dist/ not built yet — running 'npm run build'..."
+    (cd "$REPO_DIR" && npm run build)
 fi
 
-# Complete the service file
-cat >> ~/.config/systemd/user/focusvault.service << EOF
-TimeoutStopSec=30
+mkdir -p "$UNIT_DIR" "$BIN_DIR"
 
-[Install]
-WantedBy=default.target
-EOF
+sed -e "s|__REPO_DIR__|$REPO_DIR|g" -e "s|__NODE__|$NODE_BIN|g" \
+    "$REPO_DIR/focusvault.service" > "$UNIT_FILE"
+echo "Installed unit:          $UNIT_FILE"
 
-echo "Service file created at ~/.config/systemd/user/focusvault.service"
+sed -e "s|__REPO_DIR__|$REPO_DIR|" "$REPO_DIR/toggle-focusvault.sh" > "$BIN_DIR/toggle-focusvault.sh"
+chmod +x "$BIN_DIR/toggle-focusvault.sh"
+echo "Installed toggle script: $BIN_DIR/toggle-focusvault.sh"
 
-# Reload systemd
-systemctl --user daemon-reload
+cat <<MSG
 
-# Enable the service
-systemctl --user enable focusvault.service
+The service is installed but NOT enabled or started. To use it:
 
-# Create toggle script
-mkdir -p ~/.local/bin
-cat > ~/.local/bin/toggle-focusvault.sh << 'EOF'
-#!/bin/bash
-# Toggle FocusVault window visibility
-# Sends SIGUSR1 to the electron process to toggle show/hide
+  systemctl --user daemon-reload
+  systemctl --user start focusvault          # start now
+  systemctl --user enable focusvault         # (optional) start on login
+  systemctl --user status focusvault
+  journalctl --user -u focusvault -f         # logs
 
-# Find the main electron process (the one without --type= flag)
-PID=$(pgrep -f "electron/dist/electron \." | head -1)
+  # stop / remove autostart:
+  systemctl --user stop focusvault
+  systemctl --user disable focusvault
 
-if [ -n "$PID" ]; then
-    kill -SIGUSR1 "$PID"
-else
-    echo "FocusVault is not running"
-fi
-EOF
+Desktop window (Hyprland), add to hyprland.conf:
 
-chmod +x ~/.local/bin/toggle-focusvault.sh
+  bind = SUPER, B, exec, $BIN_DIR/toggle-focusvault.sh
 
-echo ""
-echo "=========================================="
-echo "   Installation Complete!"
-echo "=========================================="
-echo ""
-echo "Commands:"
-echo "  Start now:    systemctl --user start focusvault"
-echo "  Stop:         systemctl --user stop focusvault"
-echo "  Status:       systemctl --user status focusvault"
-echo "  View logs:    journalctl --user -u focusvault -f"
-echo "  Disable:      systemctl --user disable focusvault"
-echo ""
-echo "Toggle script installed at: ~/.local/bin/toggle-focusvault.sh"
-echo ""
-echo "Add this to your Hyprland config for Super+B toggle:"
-echo "  bind = SUPER, B, exec, ~/.local/bin/toggle-focusvault.sh"
-echo ""
-echo "The service will auto-start on login."
-echo ""
+Phone / other computers via Tailscale (HTTPS on your tailnet only):
+
+  sudo pacman -S tailscale
+  sudo systemctl enable --now tailscaled
+  sudo tailscale up
+  tailscale serve --bg 3000
+  tailscale serve status                     # shows https://<host>.<tailnet>.ts.net
+
+Open that https URL on your phone and use "Add to Home Screen".
+MSG

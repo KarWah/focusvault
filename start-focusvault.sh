@@ -1,79 +1,39 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Manual / development launcher.
+#   ./start-focusvault.sh            build UI if needed, run the server in the foreground
+#   ./start-focusvault.sh --shell    same, plus open the desktop window
+#   ./start-focusvault.sh --rebuild  force a fresh UI build first
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
 
-# FocusVault Startup Script
-# Starts ngrok, backend server, and electron app in sequence
-
-set -e
-
-cd "$(dirname "$0")"
-
-echo "=========================================="
-echo "   Starting FocusVault"
-echo "=========================================="
-echo ""
-
-# Cleanup function to kill all child processes on exit
-cleanup() {
-    echo ""
-    echo "Shutting down FocusVault..."
-    kill $(jobs -p) 2>/dev/null
-    exit 0
-}
-
-trap cleanup SIGINT SIGTERM
-
-# 1. Start ngrok tunnel
-echo "[1/3] Starting ngrok tunnel..."
-npx ngrok http --domain=chasmy-dina-sejant.ngrok-free.dev 3000 &
-NGROK_PID=$!
-
-# Wait for ngrok to be ready (check API)
-echo "Waiting for ngrok to initialize..."
-for i in {1..30}; do
-    if curl -s http://127.0.0.1:4040/api/tunnels | grep -q "public_url"; then
-        NGROK_URL=$(curl -s http://127.0.0.1:4040/api/tunnels | grep -o '"public_url":"[^"]*"' | head -1 | cut -d'"' -f4)
-        echo "ngrok ready: $NGROK_URL"
-        break
-    fi
-    sleep 1
+WITH_SHELL=0
+REBUILD=0
+for arg in "$@"; do
+    case "$arg" in
+        --shell)   WITH_SHELL=1 ;;
+        --rebuild) REBUILD=1 ;;
+        -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    esac
 done
 
-if [ -z "$NGROK_URL" ]; then
-    echo "Error: ngrok failed to start"
-    exit 1
+if [ "$REBUILD" = 1 ] || [ ! -f dist/index.html ]; then
+    echo "Building UI..."
+    npm run build
 fi
 
-# 2. Start backend server
-echo ""
-echo "[2/3] Starting backend server..."
-npm run start &
-SERVER_PID=$!
+export NODE_ENV="${NODE_ENV:-production}"
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=192}"
 
-# Wait for server to be ready
-echo "Waiting for server to initialize..."
-for i in {1..30}; do
-    if curl -s http://127.0.0.1:3000 > /dev/null 2>&1; then
-        echo "Server ready on port 3000"
-        break
-    fi
-    sleep 1
-done
+if [ "$WITH_SHELL" = 1 ]; then
+    # Start the window once the server answers.
+    (
+        for _ in $(seq 1 30); do
+            curl -fsS -o /dev/null "http://127.0.0.1:${PORT:-3000}/api/client" && break
+            sleep 1
+        done
+        ./toggle-focusvault.sh
+    ) &
+fi
 
-# 3. Start Electron app
-echo ""
-echo "[3/3] Starting Electron app..."
-npm run electron &
-ELECTRON_PID=$!
-
-echo ""
-echo "=========================================="
-echo "   FocusVault is running!"
-echo "=========================================="
-echo ""
-echo "ngrok URL: $NGROK_URL"
-echo ""
-echo "Press Ctrl+C to stop all services"
-echo ""
-
-# Wait for any process to exit
-wait
+exec node server/index.js

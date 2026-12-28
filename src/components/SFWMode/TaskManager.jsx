@@ -1,274 +1,196 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, memo } from 'react';
+import TaskItem from './TaskItem';
+import { PRIORITIES, PRIORITY_RANK, CATEGORIES, cap, isOverdue } from './taskUtils';
 import './TaskManager.css';
 
-const TaskManager = ({ todos, allTodos, onCreateTodo, onUpdateTodo, onDeleteTodo }) => {
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    priority: 'medium',
-    category: 'personal',
-    dueDate: '',
-    dueTime: '',
-  });
-  const [dateInput, setDateInput] = useState('');
+const SORTS = {
+  due: (a, b) =>
+    (a.dueDate || '9999').localeCompare(b.dueDate || '9999') ||
+    (a.dueTime || '99').localeCompare(b.dueTime || '99') ||
+    PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority],
+  priority: (a, b) =>
+    PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
+    (a.dueDate || '9999').localeCompare(b.dueDate || '9999'),
+  created: (a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''),
+};
 
-  // Format date as YY/MM/DD (from YYYY-MM-DD string)
-  const formatDateDisplay = (isoDate) => {
-    if (!isoDate) return '';
-    // Parse directly from string to avoid timezone issues
-    const [year, month, day] = isoDate.split('-');
-    const yy = year.slice(-2);
-    return `${yy}/${month}/${day}`;
-  };
+const byCompletedDesc = (a, b) => (b.completedAt || '').localeCompare(a.completedAt || '');
 
-  // Parse YY/MM/DD to ISO format
-  const handleDateInput = (value) => {
-    setDateInput(value);
-    const match = value.match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
-    if (match) {
-      const [, yy, mm, dd] = match;
-      const year = 2000 + parseInt(yy);
-      setFormData(prev => ({ ...prev, dueDate: `${year}-${mm}-${dd}` }));
-    } else if (value === '') {
-      setFormData(prev => ({ ...prev, dueDate: '' }));
+const TaskManager = ({ todos, now, loading, onAdd, onToggle, onEdit, onDelete }) => {
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('all'); // all | active | completed
+  const [priority, setPriority] = useState('all');
+  const [category, setCategory] = useState('all');
+  const [sort, setSort] = useState('due');
+  const [filtersOpen, setFiltersOpen] = useState(false); // phones
+  const [showCompleted, setShowCompleted] = useState(false);
+
+  const { active, completed } = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const a = [];
+    const c = [];
+    for (const t of todos) {
+      if (priority !== 'all' && t.priority !== priority) continue;
+      if (category !== 'all' && t.category !== category) continue;
+      if (q && !t.title.toLowerCase().includes(q) && !(t.description || '').toLowerCase().includes(q)) continue;
+      (t.completed ? c : a).push(t);
     }
+    a.sort(SORTS[sort]);
+    c.sort(sort === 'due' ? byCompletedDesc : SORTS[sort]);
+    return { active: a, completed: c };
+  }, [todos, query, priority, category, sort]);
+
+  const activeFilterCount = (priority !== 'all') + (category !== 'all') + (status !== 'all');
+  const filtering = !!query.trim() || activeFilterCount > 0;
+  const clearFilters = () => {
+    setQuery('');
+    setStatus('all');
+    setPriority('all');
+    setCategory('all');
   };
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
+  const showActive = status !== 'completed';
+  const completedInline = status === 'completed';
+  const completedSection = status === 'all' && completed.length > 0;
+  const visibleCount = (showActive ? active.length : 0) + (status !== 'active' ? completed.length : 0);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!formData.title.trim()) return;
-
-    if (editingId) {
-      onUpdateTodo(editingId, formData);
-      setEditingId(null);
-    } else {
-      onCreateTodo(formData);
-    }
-
-    setFormData({
-      title: '',
-      description: '',
-      priority: 'medium',
-      category: 'personal',
-      dueDate: '',
-      dueTime: '',
-    });
-    setDateInput('');
-    setShowAddForm(false);
-  };
-
-  const handleEdit = (todo) => {
-    setFormData({
-      title: todo.title,
-      description: todo.description || '',
-      priority: todo.priority,
-      category: todo.category || 'personal',
-      dueDate: todo.dueDate || '',
-      dueTime: todo.dueTime || '',
-    });
-    setDateInput(formatDateDisplay(todo.dueDate));
-    setEditingId(todo.id);
-    setShowAddForm(true);
-  };
-
-  const handleCancel = () => {
-    setFormData({
-      title: '',
-      description: '',
-      priority: 'medium',
-      category: 'personal',
-      dueDate: '',
-      dueTime: '',
-    });
-    setDateInput('');
-    setEditingId(null);
-    setShowAddForm(false);
-  };
-
-  const handleToggleComplete = (todo) => {
-    onUpdateTodo(todo.id, { completed: !todo.completed });
-  };
-
-  const getPriorityColor = (priority) => {
-    const colors = {
-      urgent: '#ef4444',
-      high: '#f59e0b',
-      medium: '#3b82f6',
-      low: '#6b7280',
-    };
-    return colors[priority] || colors.medium;
-  };
+  const renderList = (list) => (
+    <ul className="fv-task-list">
+      {list.map((t) => (
+        <TaskItem
+          key={t.id}
+          todo={t}
+          overdue={isOverdue(t, now)}
+          todayStr={now.date}
+          onToggle={onToggle}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      ))}
+    </ul>
+  );
 
   return (
-    <div className="task-manager">
-      <div className="task-manager-header">
-        <h2>Tasks ({todos.length})</h2>
-        <button
-          className="add-task-btn"
-          onClick={() => setShowAddForm(!showAddForm)}
-        >
-          {showAddForm ? 'Cancel' : '+ Add Task'}
-        </button>
+    <section className="fv-tasks" aria-labelledby="fv-tasks-title">
+      <div className="fv-tasks-toolbar">
+        <div className="fv-tasks-head">
+          <h2 id="fv-tasks-title">
+            Tasks <span className="fv-count">{active.length} open</span>
+          </h2>
+          <button type="button" className="fv-btn fv-btn-primary" onClick={() => onAdd('')}>
+            + New task
+          </button>
+        </div>
+
+        <div className="fv-tasks-search">
+          <label className="sr-only" htmlFor="fv-task-search">Search tasks</label>
+          <input
+            id="fv-task-search"
+            type="search"
+            className="fv-input"
+            placeholder="Search tasks…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button
+            type="button"
+            className="fv-btn fv-btn-secondary fv-filter-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="fv-task-filters"
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
+          </button>
+        </div>
+
+        <div id="fv-task-filters" className={`fv-filters${filtersOpen ? ' open' : ''}`}>
+          <label className="fv-field">
+            <span className="fv-label">Status</span>
+            <select className="fv-select" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="all">All</option>
+              <option value="active">Active</option>
+              <option value="completed">Completed</option>
+            </select>
+          </label>
+          <label className="fv-field">
+            <span className="fv-label">Priority</span>
+            <select className="fv-select" value={priority} onChange={(e) => setPriority(e.target.value)}>
+              <option value="all">Any</option>
+              {PRIORITIES.map((p) => (
+                <option key={p} value={p}>{cap(p)}</option>
+              ))}
+            </select>
+          </label>
+          <label className="fv-field">
+            <span className="fv-label">Category</span>
+            <select className="fv-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="all">Any</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>{cap(c)}</option>
+              ))}
+            </select>
+          </label>
+          <label className="fv-field">
+            <span className="fv-label">Sort by</span>
+            <select className="fv-select" value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="due">Due date</option>
+              <option value="priority">Priority</option>
+              <option value="created">Newest</option>
+            </select>
+          </label>
+          {filtering && (
+            <button type="button" className="fv-btn fv-btn-ghost fv-clear-filters" onClick={clearFilters}>
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
-      {showAddForm && (
-        <form className="task-form" onSubmit={handleSubmit}>
-          <input
-            type="text"
-            name="title"
-            placeholder="Task title"
-            value={formData.title}
-            onChange={handleInputChange}
-            className="task-input-title"
-            autoFocus
-            required
-          />
-
-          <textarea
-            name="description"
-            placeholder="Description (optional)"
-            value={formData.description}
-            onChange={handleInputChange}
-            className="task-textarea"
-            rows="3"
-          />
-
-          <div className="task-form-row">
-            <select
-              name="priority"
-              value={formData.priority}
-              onChange={handleInputChange}
-              className="task-select"
-            >
-              <option value="low">Low Priority</option>
-              <option value="medium">Medium Priority</option>
-              <option value="high">High Priority</option>
-              <option value="urgent">Urgent</option>
-            </select>
-
-            <select
-              name="category"
-              value={formData.category}
-              onChange={handleInputChange}
-              className="task-select"
-            >
-              <option value="work">Work</option>
-              <option value="personal">Personal</option>
-              <option value="shopping">Shopping</option>
-              <option value="health">Health</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-
-          <div className="task-form-row">
-            <input
-              type="text"
-              value={dateInput}
-              onChange={e => handleDateInput(e.target.value)}
-              className="task-date-input"
-              placeholder="YY/MM/DD"
-              maxLength={8}
-            />
-            <input
-              type="time"
-              name="dueTime"
-              value={formData.dueTime}
-              onChange={handleInputChange}
-              className="task-time-input"
-            />
-          </div>
-
-          <div className="task-form-actions">
-            <button type="button" onClick={handleCancel} className="btn-cancel">
-              Cancel
-            </button>
-            <button type="submit" className="btn-save">
-              {editingId ? 'Update Task' : 'Create Task'}
+      <div className="fv-tasks-body">
+        {loading && todos.length === 0 ? (
+          <p className="fv-empty">Loading…</p>
+        ) : todos.length === 0 ? (
+          <div className="fv-empty">
+            <p>No tasks yet.</p>
+            <button type="button" className="fv-btn fv-btn-primary" onClick={() => onAdd('')}>
+              Add your first task
             </button>
           </div>
-        </form>
-      )}
-
-      <div className="tasks-list">
-        {todos.length === 0 ? (
-          <div className="empty-state">
-            <p>No tasks found</p>
-            <p className="empty-state-subtitle">
-              {allTodos.length > 0
-                ? 'Try adjusting your filters'
-                : 'Create your first task to get started'}
-            </p>
+        ) : visibleCount === 0 ? (
+          <div className="fv-empty">
+            <p>{filtering ? 'No tasks match your filters.' : 'All done! 🎉'}</p>
+            {filtering && (
+              <button type="button" className="fv-btn fv-btn-secondary" onClick={clearFilters}>
+                Clear filters
+              </button>
+            )}
           </div>
         ) : (
-          todos.map((todo) => (
-            <div
-              key={todo.id}
-              className={`task-item ${todo.completed ? 'task-completed' : ''}`}
-            >
-              <div className="task-main">
-                <input
-                  type="checkbox"
-                  checked={todo.completed}
-                  onChange={() => handleToggleComplete(todo)}
-                  className="task-checkbox"
-                />
-                <div className="task-content">
-                  <h3 className="task-title">{todo.title}</h3>
-                  {todo.description && (
-                    <p className="task-description">{todo.description}</p>
-                  )}
-                  <div className="task-meta">
-                    <span
-                      className="task-priority"
-                      style={{ backgroundColor: getPriorityColor(todo.priority) }}
-                    >
-                      {todo.priority}
-                    </span>
-                    {todo.category && (
-                      <span className="task-category">{todo.category}</span>
-                    )}
-                    {todo.dueDate && (
-                      <span className="task-due-date">
-                        Due: {formatDateDisplay(todo.dueDate)}
-                        {todo.dueTime && ` ${todo.dueTime}`}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div className="task-actions">
+          <>
+            {showActive && active.length > 0 && renderList(active)}
+            {showActive && active.length === 0 && !filtering && (
+              <p className="fv-empty-small fv-all-done">All open tasks done 🎉</p>
+            )}
+            {completedInline && renderList(completed)}
+            {completedSection && (
+              <div className="fv-completed">
                 <button
-                  onClick={() => handleEdit(todo)}
-                  className="task-edit-btn"
-                  title="Edit task"
+                  type="button"
+                  className="fv-completed-toggle"
+                  aria-expanded={showCompleted}
+                  onClick={() => setShowCompleted((v) => !v)}
                 >
-                  Edit
+                  <span className={`fv-caret${showCompleted ? ' open' : ''}`} aria-hidden="true">▸</span>
+                  Completed ({completed.length})
                 </button>
-                <button
-                  onClick={() => {
-                    if (confirm('Are you sure you want to delete this task?')) {
-                      onDeleteTodo(todo.id);
-                    }
-                  }}
-                  className="task-delete-btn"
-                  title="Delete task"
-                >
-                  Delete
-                </button>
+                {showCompleted && renderList(completed)}
               </div>
-            </div>
-          ))
+            )}
+          </>
         )}
       </div>
-    </div>
+    </section>
   );
 };
 
-export default TaskManager;
+export default memo(TaskManager);

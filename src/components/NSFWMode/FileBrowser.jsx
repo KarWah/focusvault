@@ -1,151 +1,194 @@
-import React, { memo } from 'react';
+import React, { memo, useRef, useState } from 'react';
 import { format } from 'date-fns';
+import api from '../../api';
+import { formatSize, iconOf, kindOf, typeLabel } from './vaultUtils';
 import './FileBrowser.css';
 
-// Optimized Card Component
-const FileCard = memo(({ file, viewMode, onSelectFile, onDeleteFile, onToggleHidden, formatFileSize, showHidden }) => {
-  
-  // 1. Identify Type
-  const mime = (file.mimeType || '').toLowerCase();
-  const isImage = mime.startsWith('image/');
-  const isVideo = mime.startsWith('video/');
-  const isGif = mime.includes('gif');
-  const isVisual = isImage || isVideo || isGif;
+const LONG_PRESS_MS = 500;
 
-  // 2. Icon Helper
-  const getFileIcon = () => {
-    if (isImage) return '🖼️';
-    if (isVideo) return '🎬';
-    if (mime.startsWith('audio/')) return '🎵';
-    if (mime.includes('pdf')) return '📕';
-    return '📄';
-  };
+const fmtDate = (iso) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(d) ? format(d, 'd MMM yyyy') : '–';
+};
 
-  const getBadgeColor = () => {
-    if (isImage) return 'var(--info-color)';
-    if (isVideo) return 'var(--accent-color)';
-    return 'var(--secondary-color)';
-  };
-
-  // 3. Resolve Thumbnail Source
-  const getThumbSrc = () => {
-    if (file.thumbnail) return file.thumbnail;
-    
-    if (file.data && (isImage || isGif)) {
-       const raw = file.data.trim();
-       return raw.startsWith('data:') ? raw : `data:${file.mimeType};base64,${raw}`;
-    }
-    return null;
-  };
-
-  const thumbSrc = getThumbSrc();
-  const showVisual = !!thumbSrc;
+// One card. Has no callbacks: clicks are handled by event delegation on the grid,
+// so changing the selection only re-renders the cards whose `selected` flag changed.
+const FileCard = memo(function FileCard({ file, list, selectMode, selected, showHiddenBadge }) {
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const kind = kindOf(file);
+  const showThumb = file.hasThumb && !thumbFailed;
 
   return (
-    <div className="file-item" onClick={() => onSelectFile(file)}>
-      <div className="file-preview">
-        
-        {showVisual && (
-          <div className="media-thumb-wrapper">
-            <img src={thumbSrc} alt={file.name} className="grid-thumbnail" loading="lazy" />
-            {isVideo && (
-              <div className="video-overlay">
-                <span className="play-icon">▶</span>
-              </div>
-            )}
+    <div
+      className={`fb-card${selected ? ' selected' : ''}${selectMode ? ' select-mode' : ''}`}
+      data-id={file.id}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selectMode ? selected : undefined}
+      title={file.name}
+    >
+      <div className="fb-thumb">
+        {showThumb ? (
+          <img
+            src={api.vault.thumbUrl(file.id)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onError={() => setThumbFailed(true)}
+          />
+        ) : (
+          <span className="fb-icon" aria-hidden="true">{iconOf(file)}</span>
+        )}
+        {kind === 'video' && !list && <span className="fb-play" aria-hidden="true">▶</span>}
+        {!list && <span className={`fb-badge fb-badge-${kind}`}>{typeLabel(file)}</span>}
+        {file.hidden && showHiddenBadge && <span className="fb-hidden-badge" title="Private">🔒</span>}
+        <span
+          className="fb-check"
+          data-action="select"
+          role="checkbox"
+          aria-checked={selected}
+          aria-label={selected ? 'Deselect' : 'Select'}
+        >
+          {selected ? '✓' : ''}
+        </span>
+      </div>
+
+      <div className="fb-info">
+        <div className="fb-name">{file.name}</div>
+        {list ? (
+          <>
+            <div className="fb-col fb-type">{typeLabel(file)}</div>
+            <div className="fb-col fb-size">{formatSize(file.size)}</div>
+            <div className="fb-col fb-date">{fmtDate(file.createdAt)}</div>
+          </>
+        ) : (
+          <div className="fb-meta">
+            <span>{formatSize(file.size)}</span>
+            <span>{fmtDate(file.createdAt)}</span>
           </div>
         )}
-        
-        {!showVisual && (
-          <span className="file-icon">{getFileIcon()}</span>
-        )}
-
-        {viewMode === 'grid' && (
-          <span className="file-type-badge" style={{ backgroundColor: getBadgeColor() }}>
-            {(file.mimeType || 'FILE').split('/')[1]?.toUpperCase()}
-          </span>
-        )}
-
-        {/* Only show lock if file IS hidden AND we are in hidden mode */}
-        {!!file.hidden && showHidden && (
-          <span className="hidden-indicator" title="Hidden file">🔒</span>
-        )}
       </div>
 
-      <div className="file-info">
-        <h4 className="file-name" title={file.name}>{file.name}</h4>
-        <div className="file-meta">
-          <span className="file-size">{formatFileSize(file.size)}</span>
-          <span className="file-date">
-            {file.createdAt ? format(new Date(file.createdAt), 'MMM dd') : '-'}
-          </span>
+      {!selectMode && (
+        <div className="fb-actions">
+          <button data-action="rename" title="Rename" aria-label="Rename">✎</button>
+          <button data-action="hide" title={file.hidden ? 'Make public' : 'Make private'} aria-label={file.hidden ? 'Unhide' : 'Hide'}>
+            {file.hidden ? '👁' : '🙈'}
+          </button>
+          <button data-action="delete" className="danger" title="Delete" aria-label="Delete">🗑</button>
         </div>
-      </div>
-
-      <div className="file-actions">
-        <button onClick={(e) => { e.stopPropagation(); onSelectFile(file); }} className="file-view-btn">Open</button>
-        <button
-          onClick={(e) => { e.stopPropagation(); onToggleHidden(file.id); }}
-          className={`file-hide-btn ${file.hidden ? 'is-hidden' : ''}`}
-          title={file.hidden ? 'Unhide file' : 'Hide file'}
-        >
-          {file.hidden ? 'Unhide' : 'Hide'}
-        </button>
-        <button onClick={(e) => { e.stopPropagation(); onDeleteFile(file.id); }} className="file-delete-btn">Delete</button>
-      </div>
+      )}
     </div>
   );
-}, (prev, next) => {
-  // CUSTOM COMPARATOR: PREVENT UNNECESSARY RE-RENDERS
-  
-  // 1. If view mode changed, everything must re-render
-  if (prev.viewMode !== next.viewMode) return false;
-
-  // 2. If file object reference changed, re-render (data update)
-  if (prev.file !== next.file) return false;
-
-  // 3. SMART CHECK: "showHidden" Toggle
-  // If only showHidden changed...
-  if (prev.showHidden !== next.showHidden) {
-     // If this file is NOT hidden, the toggle doesn't affect its appearance.
-     // So we return TRUE (skip render)
-     if (!next.file.hidden) return true;
-     
-     // If file IS hidden, we must re-render to show/hide the lock icon
-     return false;
-  }
-
-  return true; // Props are equal
 });
 
-const FileBrowser = ({ files, allFiles, viewMode, onSelectFile, onDeleteFile, onToggleHidden, formatFileSize, showHidden }) => {
-  if (files.length === 0) {
-    return (
-      <div className="empty-vault">
-        <div className="empty-vault-content">
-          <span className="empty-vault-icon">🗃️</span>
-          <p>{allFiles.length === 0 ? 'Vault is empty' : 'No files found'}</p>
-        </div>
-      </div>
-    );
-  }
+/**
+ * Props:
+ *  files, viewMode ('grid'|'list'), selectMode, selectedIds (Set), showHiddenBadge
+ *  onItemClick(id, event), onItemAction(id, action), onLongPress(id)
+ */
+const FileBrowser = ({
+  files, viewMode, selectMode, selectedIds, showHiddenBadge,
+  onItemClick, onItemAction, onLongPress,
+}) => {
+  const press = useRef(null); // { id, x, y, timer, fired }
+  const suppressClick = useRef(false);
+  const list = viewMode === 'list';
+
+  const cancelPress = () => {
+    if (press.current) clearTimeout(press.current.timer);
+    press.current = null;
+  };
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === 'mouse' || e.button > 0) return;
+    const card = e.target.closest('[data-id]');
+    if (!card || e.target.closest('[data-action]')) return;
+    const id = card.dataset.id;
+    cancelPress();
+    press.current = {
+      id,
+      x: e.clientX,
+      y: e.clientY,
+      timer: setTimeout(() => {
+        suppressClick.current = true;
+        press.current = null;
+        if (navigator.vibrate) navigator.vibrate(15);
+        onLongPress(id);
+      }, LONG_PRESS_MS),
+    };
+  };
+
+  const onPointerMove = (e) => {
+    const p = press.current;
+    if (p && (Math.abs(e.clientX - p.x) > 10 || Math.abs(e.clientY - p.y) > 10)) cancelPress();
+  };
+
+  const onClick = (e) => {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    const card = e.target.closest('[data-id]');
+    if (!card) return;
+    const actionEl = e.target.closest('[data-action]');
+    if (actionEl) {
+      e.stopPropagation();
+      onItemAction(card.dataset.id, actionEl.dataset.action, e);
+      return;
+    }
+    onItemClick(card.dataset.id, e);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target.matches('[data-id]')) {
+      e.preventDefault();
+      onItemClick(e.target.dataset.id, e);
+    }
+  };
+
+  const onContextMenu = (e) => {
+    // Long-press on touch otherwise opens the native image menu.
+    if (press.current || suppressClick.current) e.preventDefault();
+  };
 
   return (
-    <div className={`file-browser ${viewMode}-view`}>
+    <div
+      className={`fb ${list ? 'fb-list' : 'fb-grid'}`}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={cancelPress}
+      onPointerCancel={cancelPress}
+      onContextMenu={onContextMenu}
+    >
+      {list && (
+        <div className="fb-list-header" aria-hidden="true">
+          <span className="fb-thumb-spacer" />
+          <div className="fb-info">
+            <span className="fb-name">Name</span>
+            <span className="fb-col fb-type">Type</span>
+            <span className="fb-col fb-size">Size</span>
+            <span className="fb-col fb-date">Added</span>
+          </div>
+          <span className="fb-actions-spacer" />
+        </div>
+      )}
       {files.map((file) => (
         <FileCard
           key={file.id}
           file={file}
-          viewMode={viewMode}
-          onSelectFile={onSelectFile}
-          onDeleteFile={onDeleteFile}
-          onToggleHidden={onToggleHidden}
-          formatFileSize={formatFileSize}
-          showHidden={showHidden}
+          list={list}
+          selectMode={selectMode}
+          selected={selectedIds.has(file.id)}
+          showHiddenBadge={showHiddenBadge}
         />
       ))}
     </div>
   );
 };
 
-export default FileBrowser;
+export default memo(FileBrowser);

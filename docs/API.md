@@ -1,0 +1,99 @@
+# FocusVault API contract
+
+The app is split into:
+
+- **`server/`** — standalone Node (v26) service. Express 5 + built-in `node:sqlite`, no native modules.
+  Listens on `127.0.0.1:3000` only (`PORT` env to override). Remote devices reach it via
+  `tailscale serve` (HTTPS reverse proxy on the tailnet). Serves the built UI from `dist/` and the API under `/api`.
+  Runs as a systemd user service. Data dir: `~/.config/focusvault` (`vault.sqlite`, `vault_blobs/`).
+- **`src/`** — React UI, built by webpack into `dist/`. The *only* way the UI talks to the backend is
+  `src/api.js` (fetch, same origin). There is no Electron IPC / preload / `window.api` anymore.
+- **`electron/`** — thin desktop shell: a window pointing at `http://127.0.0.1:3000`, tray, single instance,
+  SIGUSR1 toggles show/hide. It has no business logic and does not load sqlite/ffmpeg.
+
+## Conventions
+
+- JSON in/out. Errors: non-2xx with `{ "error": "message" }`.
+- Vault auth is a session cookie `fv_session` (HttpOnly, SameSite=Strict) set by `POST /api/vault/unlock`.
+  Vault endpoints return **401** when the session is missing/expired → UI shows the unlock prompt.
+  Sessions expire after 12 h idle. `POST /api/vault/lock` ends the current session.
+- Todo/calendar/notification endpoints need no password (only the owner's devices can reach the server).
+- `src/api.js` throws `ApiError { status, message, retryAfter? }` on non-2xx.
+
+## Types
+
+```
+Todo     { id:number, title, description:string|null, completed:boolean,
+           priority:'low'|'medium'|'high'|'urgent', category:'work'|'personal'|'shopping'|'health'|'other',
+           dueDate:'YYYY-MM-DD'|null, dueTime:'HH:MM'|null, createdAt:ISO, completedAt:ISO|null }
+Event    { id:number, title, date:'YYYY-MM-DD', type:'note'|'birthday'|'deadline',
+           notify:boolean, notifyTime:'HH:MM'|null, createdAt:ISO }
+FileMeta { id:string, name, mimeType, size:number, createdAt:ISO, hidden:boolean, hasThumb:boolean,
+           thumbMime:'image/jpeg'|'image/gif'|null }
+Sticker  { id, imageData:dataURL, x, y, width, height, zIndex }
+Theme    { colors:{primary,secondary,accent,background,surface,text}, backgroundImage:dataURL|null,
+           backgroundSize, backgroundPosition }
+```
+
+## Endpoints
+
+### General
+| Method | Path | Body / query | Response |
+|---|---|---|---|
+| GET | /api/client | – | `{ local:boolean }` — true when the request comes from this PC (not via tailscale). Enables the local file picker. |
+
+### Todos & calendar (no vault auth)
+| GET | /api/todos | – | `Todo[]` |
+| POST | /api/todos | `{title, description?, priority?, category?, dueDate?, dueTime?}` | `Todo` |
+| PATCH | /api/todos/:id | any subset of `{title, description, completed, priority, category, dueDate, dueTime}` | `Todo` |
+| DELETE | /api/todos/:id | – | `{ok:true}` |
+| GET | /api/events | – | `Event[]` |
+| POST | /api/events | `{title, date, type?, notify?, notifyTime?}` | `Event` |
+| PATCH | /api/events/:id | subset of the POST fields | `Event` |
+| DELETE | /api/events/:id | – | `{ok:true}` |
+
+### Notifications (no vault auth)
+Reminders are sent by the server (Web Push to subscribed devices; optional Telegram as a fallback).
+| GET | /api/notifications/settings | – | `{enabled, reminderMinutes, telegramBotToken, telegramChatId}` |
+| PUT | /api/notifications/settings | subset of the above | same |
+| GET | /api/push/key | – | `{publicKey}` (VAPID, base64url) |
+| POST | /api/push/subscribe | `{subscription}` (PushSubscription JSON) | `{ok:true}` |
+| POST | /api/push/unsubscribe | `{endpoint}` | `{ok:true}` |
+| POST | /api/notifications/test | – | `{ok:true, sent:{push:n, telegram:boolean}}` |
+
+### Vault auth
+| GET | /api/vault/status | – | `{setup:boolean, unlocked:boolean, hiddenUnlocked:boolean, hasPin:boolean}` (setup=false → no password yet) |
+| POST | /api/vault/setup | `{password}` (≥8 chars, only when not set up) | `{ok:true}` + session cookie |
+| POST | /api/vault/unlock | `{password}` | `{ok:true}` + cookie; 401 wrong; 429 `{error, retryAfter}` |
+| POST | /api/vault/lock | – | `{ok:true}` |
+| POST | /api/vault/pin | `{pin}` 4 digits. Allowed if no PIN yet, or session is hiddenUnlocked | `{ok:true}` |
+| POST | /api/vault/pin/verify | `{pin}` | `{ok:true}` (session becomes hiddenUnlocked) / 401 / 429 |
+| POST | /api/vault/pin/lock | – | `{ok:true}` (session is no longer hiddenUnlocked) |
+
+### Vault files (session required)
+| GET | /api/vault/files | `?hidden=1` include hidden (requires hiddenUnlocked, else 403) | `{files:FileMeta[], hiddenCount:number}` newest first |
+| GET | /api/vault/files/:id/content | Range supported; `?download=1` → attachment | decrypted bytes, correct Content-Type. Use directly as `<img src>`, `<video src>`, `<audio src>`, `<iframe src>`, `fetch().text()` |
+| GET | /api/vault/files/:id/thumb | – | image bytes (jpeg or animated gif), 404 if none |
+| POST | /api/vault/files | multipart/form-data, field `files` (repeatable) | `{files:FileMeta[], errors:[{name,error}]}` |
+| POST | /api/vault/import-local | `{paths:string[]}` (local clients only) | `{files:FileMeta[], errors:[{path,error}]}` |
+| PATCH | /api/vault/files/:id | `{name?, hidden?}` (un-hiding requires hiddenUnlocked) | `FileMeta` |
+| DELETE | /api/vault/files/:id | – | `{ok:true}` |
+| POST | /api/vault/files/bulk | `{ids:string[], action:'delete'|'hide'|'unhide'}` | `{ok:true, count}` |
+
+### Vault theme (session required)
+| GET | /api/vault/theme | – | `{theme:Theme, stickers:Sticker[]}` |
+| PUT | /api/vault/theme | `Theme` (≤ 8 MB total) | `{ok:true}` |
+| POST | /api/vault/stickers | `{imageData, x?, y?, width?, height?, zIndex?}` | `Sticker` |
+| PATCH | /api/vault/stickers/:id | subset of `{x,y,width,height,zIndex}` | `{ok:true}` |
+| DELETE | /api/vault/stickers/:id | – | `{ok:true}` |
+| DELETE | /api/vault/stickers | – | `{ok:true}` |
+
+### Local file picker (local clients only, session required; 403 otherwise)
+| GET | /api/local/places | – | `{home, pictures, videos, downloads, documents}` (null if missing) |
+| GET | /api/local/dir | `?path=` | `{path, parent, items:[{name, path, isDirectory, size, mimeType, modifiedAt}]}` |
+| GET | /api/local/thumb | `?path=` | image bytes (jpeg/gif), 404 if not possible |
+
+## Vault entry ("disguise")
+The app opens on the todo dashboard. The vault is reached by **Ctrl+Shift+L** (desktop) or a
+**long-press (~700 ms) on the "FocusVault" brand title** (touch/phone). Both open the unlock prompt
+(or the setup prompt if `status.setup === false`). Ctrl+Shift+L inside the vault locks it.

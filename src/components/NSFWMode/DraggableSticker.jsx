@@ -1,113 +1,109 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { memo, useRef, useState } from 'react';
 import './DraggableSticker.css';
 
+const MIN = 30;
+const MAX = 400;
+
+/**
+ * A sticker on the vault background. Pointer events → works with mouse, touch and pen.
+ * Position/size are tracked locally while dragging; onUpdate(id, changes) fires once on release.
+ */
 const DraggableSticker = ({ sticker, onUpdate, onDelete }) => {
-  const [isDragging, setIsDragging] = useState(false);
-  const [isResizing, setIsResizing] = useState(false);
-  const [showControls, setShowControls] = useState(false);
-  const stickerRef = useRef(null);
-  const dragOffset = useRef({ x: 0, y: 0 });
+  const [live, setLive] = useState(null); // {x,y,width,height} while interacting
+  const [active, setActive] = useState(false); // controls visible (tap on touch, hover on mouse)
+  const ref = useRef(null);
+  const op = useRef(null);
 
-  const handleMouseDown = (e) => {
-    if (e.target.classList.contains('sticker-resize-handle')) return;
+  const cur = live || sticker;
 
-    e.preventDefault();
-    setIsDragging(true);
-
-    const rect = stickerRef.current.getBoundingClientRect();
-    dragOffset.current = {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top
-    };
-  };
-
-  const handleResizeStart = (e) => {
+  const begin = (e, kind) => {
+    if (e.button > 0) return;
     e.preventDefault();
     e.stopPropagation();
-    setIsResizing(true);
+    const el = ref.current;
+    const parent = el.parentElement.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    el.setPointerCapture(e.pointerId);
+    op.current = {
+      kind,
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      offX: e.clientX - rect.left,
+      offY: e.clientY - rect.top,
+      parent,
+      start: { x: sticker.x, y: sticker.y, width: sticker.width, height: sticker.height },
+      moved: false,
+    };
+    setLive(op.current.start);
   };
 
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (isDragging) {
-        const parent = stickerRef.current.parentElement;
-        const parentRect = parent.getBoundingClientRect();
-
-        const x = ((e.clientX - parentRect.left - dragOffset.current.x) / parentRect.width) * 100;
-        const y = ((e.clientY - parentRect.top - dragOffset.current.y) / parentRect.height) * 100;
-
-        // Clamp values to keep sticker within bounds
-        const clampedX = Math.max(0, Math.min(100 - (sticker.width / parentRect.width * 100), x));
-        const clampedY = Math.max(0, Math.min(100 - (sticker.height / parentRect.height * 100), y));
-
-        onUpdate(sticker.id, { x: clampedX, y: clampedY });
-      }
-
-      if (isResizing) {
-        const parent = stickerRef.current.parentElement;
-        const parentRect = parent.getBoundingClientRect();
-        const stickerRect = stickerRef.current.getBoundingClientRect();
-
-        const newWidth = e.clientX - stickerRect.left;
-        const newHeight = e.clientY - stickerRect.top;
-
-        // Min/max size constraints
-        const width = Math.max(30, Math.min(300, newWidth));
-        const height = Math.max(30, Math.min(300, newHeight));
-
-        onUpdate(sticker.id, { width, height });
-      }
-    };
-
-    const handleMouseUp = () => {
-      setIsDragging(false);
-      setIsResizing(false);
-    };
-
-    if (isDragging || isResizing) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
+  const onPointerMove = (e) => {
+    const o = op.current;
+    if (!o || e.pointerId !== o.id) return;
+    if (Math.abs(e.clientX - o.startX) + Math.abs(e.clientY - o.startY) > 3) o.moved = true;
+    const { parent, start } = o;
+    if (o.kind === 'drag') {
+      const maxX = 100 - (start.width / parent.width) * 100;
+      const maxY = 100 - (start.height / parent.height) * 100;
+      const x = ((e.clientX - parent.left - o.offX) / parent.width) * 100;
+      const y = ((e.clientY - parent.top - o.offY) / parent.height) * 100;
+      setLive({ ...start, x: Math.max(0, Math.min(maxX, x)), y: Math.max(0, Math.min(maxY, y)) });
+    } else {
+      const ratio = start.height / start.width || 1;
+      const width = Math.max(MIN, Math.min(MAX, start.width + (e.clientX - o.startX)));
+      setLive({ ...start, width: Math.round(width), height: Math.round(width * ratio) });
     }
+  };
 
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isDragging, isResizing, sticker, onUpdate]);
+  const end = (e) => {
+    const o = op.current;
+    if (!o || e.pointerId !== o.id) return;
+    op.current = null;
+    const final = live;
+    setLive(null);
+    if (o.moved && final) {
+      const changes = o.kind === 'drag'
+        ? { x: final.x, y: final.y }
+        : { width: final.width, height: final.height };
+      onUpdate(sticker.id, changes);
+    } else if (e.pointerType !== 'mouse') {
+      setActive((a) => !a); // tap toggles controls on touch/pen
+    }
+  };
 
   return (
     <div
-      ref={stickerRef}
-      className={`draggable-sticker ${isDragging ? 'dragging' : ''} ${showControls ? 'show-controls' : ''}`}
+      ref={ref}
+      className={`sticker${live ? ' dragging' : ''}${active ? ' active' : ''}`}
       style={{
-        left: `${sticker.x}%`,
-        top: `${sticker.y}%`,
-        width: `${sticker.width}px`,
-        height: `${sticker.height}px`,
-        zIndex: sticker.zIndex
+        left: `${cur.x}%`,
+        top: `${cur.y}%`,
+        width: `${cur.width}px`,
+        height: `${cur.height}px`,
+        zIndex: sticker.zIndex,
       }}
-      onMouseDown={handleMouseDown}
-      onMouseEnter={() => setShowControls(true)}
-      onMouseLeave={() => !isDragging && !isResizing && setShowControls(false)}
+      onPointerDown={(e) => begin(e, 'drag')}
+      onPointerMove={onPointerMove}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setActive(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && !op.current && setActive(false)}
     >
-      <img src={sticker.imageData} alt="Sticker" draggable={false} />
-
-      {showControls && (
-        <>
-          <button
-            className="sticker-delete"
-            onClick={(e) => { e.stopPropagation(); onDelete(sticker.id); }}
-          >
-            &times;
-          </button>
-          <div
-            className="sticker-resize-handle"
-            onMouseDown={handleResizeStart}
-          />
-        </>
-      )}
+      <img src={sticker.imageData} alt="" draggable={false} />
+      <button
+        className="sticker-delete"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => { e.stopPropagation(); onDelete(sticker.id); }}
+        aria-label="Remove sticker"
+      >×</button>
+      <div
+        className="sticker-resize"
+        onPointerDown={(e) => begin(e, 'resize')}
+        aria-label="Resize sticker"
+      />
     </div>
   );
 };
 
-export default DraggableSticker;
+export default memo(DraggableSticker);

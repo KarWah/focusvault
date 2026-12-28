@@ -1,259 +1,194 @@
-# Dual-Mode Vault
+# FocusVault
 
-A secure, dual-mode desktop application combining a professional TODO list manager with an encrypted file vault.
+A todo list + calendar with a hidden, encrypted file vault. It runs as a small local Node
+server. You can open it in the desktop window (Electron), in any browser on this PC, or on your
+phone and other computers over Tailscale, where it can be installed as an app (PWA).
 
-## Features
+```
+┌──────────────┐  http://127.0.0.1:3000   ┌──────────────────────────────┐
+│ Electron     │ ───────────────────────▶ │ server/ (Node, systemd user) │
+│ shell (tray) │                          │  /api  + serves dist/        │
+└──────────────┘                          │  node:sqlite, ffmpeg-static  │
+┌──────────────┐  https://<host>.<tailnet>.ts.net (tailscale serve)  │
+│ Phone / other│ ───────────────────────▶ │  data: ~/.config/focusvault  │
+│ PC (PWA)     │                          └──────────────────────────────┘
+└──────────────┘
+```
 
-### SFW Mode: Task Manager
-- **Full-featured TODO list** with task creation, editing, and deletion
-- **Calendar integration** with visual indicators for task due dates
-- **Smart filtering** by priority, category, status, and date
-- **Search functionality** to quickly find tasks
-- **Priority levels**: Low, Medium, High, Urgent
-- **Categories**: Work, Personal, Shopping, Health, Other
-- **Statistics dashboard** showing completion rate and task analytics
-- **Clean, professional interface** perfect for productivity
+- **`server/`**: the backend. Express 5 and the built-in `node:sqlite` (no native modules).
+  It listens on `127.0.0.1:3000` only, serves the built UI from `dist/` and the API under `/api`.
+  It also sends reminders with Web Push.
+- **`src/`**: the React UI, built by webpack into `dist/`. It talks to the backend only through `src/api.js`.
+- **`electron/main.js`**: a thin desktop window with a tray icon. It contains no app logic.
+  When you hide or close the window, the window is destroyed to free its memory. The tray stays.
 
-### NSFW Mode: Encrypted File Vault
-- **Military-grade encryption** using AES-256-GCM
-- **Secure file storage** with password protection
-- **File browser** with grid and list view modes
-- **Universal file support** for images, videos, audio, PDFs, text files, and more
-- **In-app file viewer** for supported file types
-- **Search functionality** to find files quickly
-- **Dark, stylized interface** for privacy
+See `docs/API.md` for the API contract.
 
-## Security Features
+## Requirements
 
-- **PBKDF2 key derivation** with 100,000 iterations
-- **Master password protection** for the vault
-- **Session-based encryption keys** (never stored to disk)
-- **Secure file encryption** with individual IV and authentication tags
-- **Encrypted local database** using electron-store
+- Node **22.5+** (v26 recommended). The server uses `node:sqlite`.
+- Linux. These notes are for Arch + Hyprland, but nothing here is Hyprland-specific except the keybind.
+- Optional: Tailscale, to reach the app from your phone and other devices.
 
-## Installation
+## Install & build
 
-### Prerequisites
-- Node.js (v14 or higher)
-- npm or yarn
-
-### Setup
 ```bash
-# Install dependencies
 npm install
-
-# Start development mode
-npm run dev
-
-# Build production bundle
-npm run build
-
-# Package for distribution
-npm run package
+npm run build          # production UI build into dist/
 ```
 
-## Usage
+## Run
 
-### Starting the Application
 ```bash
-npm run dev
+npm run server                 # = node server/index.js, http://127.0.0.1:3000
+./start-focusvault.sh          # builds dist/ if missing, then runs the server in the foreground
+./start-focusvault.sh --shell  # same, and opens the desktop window once the server answers
+./start-focusvault.sh --rebuild
 ```
 
-This will:
-1. Start the webpack development server
-2. Launch the Electron application
-3. Open the Task Manager in SFW mode
+Open http://127.0.0.1:3000 in a browser, or use the desktop shell.
 
-### Mode Switching
+### UI development
 
-**Keyboard Shortcut**: `Ctrl + Shift + L`
-
-- **From SFW → NSFW**: Press `Ctrl+Shift+L` to open the password prompt
-  - First time: Create a master password (min 8 characters)
-  - Subsequent times: Enter your master password
-- **From NSFW → SFW**: Press `Ctrl+Shift+L` or click "Lock Vault"
-
-### Task Manager (SFW Mode)
-
-#### Creating Tasks
-1. Click the "+ Add Task" button
-2. Fill in the task details:
-   - Title (required)
-   - Description (optional)
-   - Priority level
-   - Category
-   - Due date
-3. Click "Create Task"
-
-#### Managing Tasks
-- **Complete**: Check the checkbox next to a task
-- **Edit**: Click the "Edit" button on any task
-- **Delete**: Click the "Delete" button (with confirmation)
-- **Filter**: Use the dropdown filters or search bar
-- **Calendar**: Click a date to filter tasks by due date
-
-#### Calendar Features
-- View tasks by date
-- Visual indicators show number of tasks per day
-- Click a date to filter tasks
-- Click again to clear the filter
-
-### File Vault (NSFW Mode)
-
-#### Importing Files
-1. Click "+ Import File"
-2. Select any file from your system
-3. The file will be encrypted and stored securely
-
-#### Viewing Files
-- **Grid view**: Click any file card
-- **List view**: Click the "View" button
-- Supported file types open in the built-in viewer:
-  - Images (JPG, PNG, GIF, WebP, SVG)
-  - Videos (MP4, WebM, OGG)
-  - Audio (MP3, OGG, WAV, WebM)
-  - Text files (TXT, HTML, CSS, JS, JSON)
-  - PDFs
-
-#### Managing Files
-- **Search**: Use the search bar to find files by name
-- **View modes**: Toggle between grid and list view
-- **Delete**: Click "Delete" with confirmation prompt
-
-## Technical Architecture
-
-### Stack
-- **Frontend**: React 18
-- **Desktop**: Electron 27
-- **Bundler**: Webpack 5
-- **Database**: electron-store (encrypted JSON)
-- **Encryption**: Node.js crypto module
-- **Calendar**: react-calendar
-- **Date handling**: date-fns
-
-### Project Structure
-```
-todo/
-├── electron/                   # Electron main process
-│   ├── main.js                # Main process with IPC handlers
-│   ├── preload.js            # Secure IPC bridge
-│   └── database.js           # Database operations
-├── src/                       # React application
-│   ├── components/
-│   │   ├── SFWMode/          # Task manager components
-│   │   ├── NSFWMode/         # File vault components
-│   │   └── common/           # Shared components
-│   ├── styles/               # CSS themes
-│   ├── utils/                # Utilities and constants
-│   ├── App.jsx               # Main app component
-│   └── index.js              # React entry point
-├── public/                    # Static files
-└── package.json              # Dependencies and scripts
-```
-
-### Encryption Details
-
-#### Password Security
-- PBKDF2 with SHA-512, 100,000 iterations
-- Random 16-byte salt per user
-- 64-byte hash for authentication
-- 32-byte derived key for AES encryption
-
-#### File Encryption
-- Algorithm: AES-256-GCM
-- Random 16-byte IV per file
-- Authentication tag for integrity
-- Encrypted data stored as hex strings
-
-### Database Schema
-
-```javascript
-// TODOs
-{
-  id: number,
-  title: string,
-  description: string,
-  completed: boolean,
-  priority: 'low' | 'medium' | 'high' | 'urgent',
-  dueDate: string (ISO date),
-  category: string,
-  createdAt: string (ISO timestamp),
-  updatedAt: string (ISO timestamp)
-}
-
-// Encrypted Files
-{
-  id: number,
-  name: string,
-  mimeType: string,
-  size: number (bytes),
-  encryptedData: string (JSON with iv, authTag, data),
-  createdAt: string (ISO timestamp)
-}
-
-// Settings
-{
-  passwordHash: string,
-  salt: string
-}
-```
-
-## Development
-
-### Scripts
-- `npm run start` - Start webpack dev server
-- `npm run build` - Build production bundle
-- `npm run electron` - Run Electron app
-- `npm run dev` - Run both dev server and Electron
-- `npm run package` - Package app for distribution
-
-### Environment
-- Development: Uses `http://localhost:8080`
-- Production: Uses bundled files from `dist/`
-
-## Security Considerations
-
-⚠️ **IMPORTANT**:
-- **Password cannot be recovered** if lost
-- **Backup your data** regularly
-- The app stores data locally in:
-  - Linux: `~/.config/dual-mode-vault/`
-  - macOS: `~/Library/Application Support/dual-mode-vault/`
-  - Windows: `%APPDATA%\dual-mode-vault\`
-
-## Building for Production
-
-### Linux
 ```bash
-npm run package
+npm run server     # terminal 1: the API on :3000
+npm run dev:ui     # terminal 2: webpack dev server on http://127.0.0.1:8080, /api proxied to :3000
 ```
-Generates:
-- AppImage: `release/DualModeVault-{version}.AppImage`
-- DEB package: `release/dual-mode-vault_{version}_amd64.deb`
 
-### Cross-platform
-Update `package.json` build configuration for other platforms.
+Only use the dev server while you are working on the UI. For everyday use, run the production
+build served by the server: it uses far less memory.
 
-## Troubleshooting
+## Desktop shell
 
-### Issue: Application won't start
-- Ensure Node.js is installed: `node --version`
-- Delete `node_modules` and reinstall: `rm -rf node_modules && npm install`
-- Check port 8080 is not in use
+```bash
+npm run electron                 # or: ./toggle-focusvault.sh
+```
 
-### Issue: Can't switch to NSFW mode
-- Ensure you press exactly `Ctrl+Shift+L`
-- Check the browser console for errors (F12 in dev mode)
+- Single instance. Launching it a second time shows the existing window.
+- It loads `http://127.0.0.1:${PORT:-3000}`. If the server is down, it shows a small error page
+  with a **Retry** button and keeps retrying every 3 s.
+- Tray menu: Show / Hide / Quit. The tray icon needs a StatusNotifier host, such as Waybar's `tray` module.
+  Without one, use the keybind.
+- **Hide destroys the window** to free the renderer process. Only the small main process stays
+  running, and showing the window again recreates it. You stay logged in to the vault because
+  the session cookie lives in the main process.
+- `SIGUSR1` toggles the window. The shell writes its PID to `$XDG_RUNTIME_DIR/focusvault-shell.pid`.
+- Window size and position are saved in `~/.config/focusvault-shell/window-state.json`.
+- Environment variables: `PORT`, `FOCUSVAULT_DEVTOOLS=1` (enable DevTools),
+  `FOCUSVAULT_NO_GPU=1` (turn off GPU acceleration, which can save memory on some setups).
 
-### Issue: Files won't decrypt
-- Verify you're entering the correct password
-- Password is case-sensitive
-- Cannot recover files if password is lost
+### Hyprland keybind
 
-## License
+`install-service.sh` installs `~/.local/bin/toggle-focusvault.sh`. If the shell is running, the
+script sends it `SIGUSR1`. Otherwise it starts the shell in the background (log:
+`~/.local/state/focusvault/shell.log`).
 
-MIT
+```ini
+# ~/.config/hypr/hyprland.conf
+bind = SUPER, B, exec, ~/.local/bin/toggle-focusvault.sh
+```
 
-## Credits
+## Run the server as a systemd user service
 
-Built with React, Electron, and ❤️
+```bash
+./install-service.sh
+```
+
+This installs `~/.config/systemd/user/focusvault.service` and the toggle script. It does **not**
+enable or start anything. When you want it:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user start focusvault        # start now
+systemctl --user enable focusvault       # optional: start on login
+journalctl --user -u focusvault -f       # logs
+systemctl --user disable --now focusvault
+```
+
+The unit runs only the headless server (`node server/index.js`) with `NODE_ENV=production`,
+`NODE_OPTIONS=--max-old-space-size=192`, `MemoryHigh=300M`, `MemoryMax=450M`,
+`Restart=on-failure` and `RestartSec=5`. The desktop shell is not part of the service. Start it
+from the keybind when you need it.
+
+## Phone & other computers (Tailscale)
+
+The server only listens on localhost. `tailscale serve` publishes it as HTTPS to **your tailnet
+only**. It is not exposed to the internet: no port forwarding, ngrok or Telegram bot is needed.
+
+```bash
+sudo pacman -S tailscale
+sudo systemctl enable --now tailscaled
+sudo tailscale up
+tailscale serve --bg 3000
+tailscale serve status        # shows https://<host>.<tailnet>.ts.net
+```
+
+Install Tailscale on your phone and other computers and sign in with the same account. Then open
+`https://<host>.<tailnet>.ts.net`:
+
+- **Phone**: in the browser menu, use *Add to Home Screen* (iOS Safari: Share → Add to Home Screen).
+  It then opens full screen like a native app.
+- **Other computers**: use it in the browser to upload, view and download vault files. You can
+  also install it as an app from the browser's install button.
+
+If you see "Host not allowed", the server rejected an unknown `Host` header. Hostnames ending in
+`*.ts.net` and localhost are allowed by default. Add others with `FOCUSVAULT_ALLOWED_HOSTS=a,b`.
+
+To stop sharing: `tailscale serve --https=443 off` (or `tailscale serve reset`).
+
+## Notifications
+
+The server sends todo and calendar reminders as **Web Push** to every device that turned them
+on. Telegram is still available as an optional fallback in the settings.
+
+1. Open the app over the Tailscale **https** URL (push needs a secure context).
+2. On iOS, add the app to the Home Screen first and open it from there (iOS 16.4+).
+3. Settings → Notifications → enable push on that device, then press **Test**.
+
+Push is not used inside the Electron shell.
+
+## Data & backups
+
+Everything is stored in `~/.config/focusvault` (override with `FOCUSVAULT_DATA_DIR`):
+
+| Path | Contents |
+|---|---|
+| `vault.sqlite` | todos, events, settings, file metadata (encrypted keys) |
+| `vault_blobs/` | encrypted file contents and thumbnails |
+| `uploads-tmp/` | upload staging (safe to delete while the server is stopped) |
+
+The Electron shell keeps its Chromium profile separately in `~/.config/focusvault-shell`. You
+don't need to back that folder up.
+
+**Backup:** stop the server, or make sure nothing is writing, then copy the whole folder:
+
+```bash
+systemctl --user stop focusvault
+tar czf focusvault-backup-$(date +%F).tgz -C ~/.config focusvault
+systemctl --user start focusvault
+```
+
+Vault files are encrypted with a key derived from your vault password. A backup is useless
+without the password, and **a lost password cannot be recovered**.
+
+## Security model
+
+- The server binds to `127.0.0.1` only. Other devices can reach it only through `tailscale serve`,
+  so only devices logged in to your tailnet can connect. Tailscale provides the HTTPS.
+- A `Host` header allowlist blocks DNS-rebinding attacks from web pages open in a local browser.
+- Todos, calendar and notification settings need no password, because only your own devices can
+  reach the server. The **vault** needs the vault password. It creates an HttpOnly, SameSite=Strict
+  session cookie that expires after 12 h of inactivity. Wrong passwords are rate-limited. Hidden
+  files also need a 4-digit PIN.
+- File contents are encrypted at rest (AES-256-GCM).
+- The local file picker and import-from-path work only for requests coming straight from this PC,
+  never through Tailscale.
+- The service worker never caches `/api/*`, so vault data is never stored in the browser cache.
+- The Electron window runs with `contextIsolation`, `sandbox`, no Node integration and no preload.
+  It opens external links in your default browser.
+
+## Packaging (optional)
+
+The server runs straight from the repo, so packaging is not needed. `npm run package` builds an
+AppImage of the **shell only** into `release/`. It still needs the server running from the repo
+(or as the systemd service).

@@ -1,277 +1,270 @@
-import React, { useState, useEffect } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import api, { ApiError } from '../../api';
+import { formatSize } from './vaultUtils';
 import './CustomFilePicker.css';
 
-const CustomFilePicker = ({ onSelect, onClose, filter = 'all' }) => {
-  const [currentPath, setCurrentPath] = useState('');
-  const [items, setItems] = useState([]);
+const PLACES = [
+  ['home', '🏠', 'Home'],
+  ['pictures', '🖼️', 'Pictures'],
+  ['videos', '🎬', 'Videos'],
+  ['downloads', '📥', 'Downloads'],
+  ['documents', '📄', 'Documents'],
+];
+
+const matchesFilter = (item, filter) => {
+  if (item.isDirectory || filter === 'all') return true;
+  const m = item.mimeType || '';
+  if (filter === 'images') return m.startsWith('image/');
+  if (filter === 'videos') return m.startsWith('video/');
+  if (filter === 'media') return m.startsWith('image/') || m.startsWith('video/');
+  return true;
+};
+
+const itemIcon = (item) => {
+  if (item.isDirectory) return '📁';
+  const m = item.mimeType || '';
+  if (m.startsWith('image/')) return '🖼️';
+  if (m.startsWith('video/')) return '🎬';
+  if (m.startsWith('audio/')) return '🎵';
+  if (m === 'application/pdf') return '📕';
+  return '📄';
+};
+
+const PickerItem = memo(function PickerItem({ item, selected }) {
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const m = item.mimeType || '';
+  const canThumb = !item.isDirectory && (m.startsWith('image/') || m.startsWith('video/')) && !thumbFailed;
+  return (
+    <div
+      className={`cfp-item${selected ? ' selected' : ''}${item.isDirectory ? ' dir' : ''}`}
+      data-path={item.path}
+      role="button"
+      tabIndex={0}
+      title={item.name}
+    >
+      <div className="cfp-preview">
+        {canThumb ? (
+          <img
+            src={api.local.thumbUrl(item.path)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onError={() => setThumbFailed(true)}
+          />
+        ) : (
+          <span className="cfp-icon">{itemIcon(item)}</span>
+        )}
+        {m.startsWith('video/') && <span className="cfp-video">▶</span>}
+        {!item.isDirectory && <span className="cfp-check">{selected ? '✓' : ''}</span>}
+      </div>
+      <div className="cfp-name">{item.name}</div>
+      {!item.isDirectory && <div className="cfp-size">{formatSize(item.size)}</div>}
+    </div>
+  );
+});
+
+/**
+ * Browse this PC's files (only offered when api.client().local is true).
+ * onSelect(paths[]) is called with the chosen absolute paths.
+ */
+const CustomFilePicker = ({ onSelect, onClose, filter = 'all', onSessionExpired }) => {
+  const [places, setPlaces] = useState({});
+  const [dir, setDir] = useState(null); // { path, parent, items }
   const [loading, setLoading] = useState(true);
-  const [thumbnails, setThumbnails] = useState({});
-  
-  // 💡 CHANGE 1: Use an array for multiple files
-  const [selectedFiles, setSelectedFiles] = useState([]); 
-  
-  const [paths, setPaths] = useState({});
   const [error, setError] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
+  const [showHiddenFiles, setShowHiddenFiles] = useState(false);
+  const anchor = useRef(null);
+  const reqSeq = useRef(0);
 
-  // Load common paths on mount
+  const fail = useCallback((e) => {
+    if (e instanceof ApiError && e.status === 401) { onSessionExpired?.(); return; }
+    setError(e.status === 403 ? 'Browsing this PC is only available on the PC itself.' : e.message);
+  }, [onSessionExpired]);
+
+  const open = useCallback(async (path) => {
+    const seq = ++reqSeq.current;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.local.dir(path);
+      if (seq !== reqSeq.current) return;
+      setDir(res);
+      setSelected(new Set());
+      anchor.current = null;
+    } catch (e) {
+      if (seq === reqSeq.current) fail(e);
+    }
+    if (seq === reqSeq.current) setLoading(false);
+  }, [fail]);
+
   useEffect(() => {
-    const init = async () => {
-      const commonPaths = await window.api.filePicker.getPaths();
-      setPaths(commonPaths);
-      setCurrentPath(commonPaths.home);
-    };
-    init();
-  }, []);
-
-  // Load directory contents when path changes
-  useEffect(() => {
-    if (!currentPath) return;
-
-    const loadDirectory = async () => {
-      setLoading(true);
-      setError('');
-      // Clear selection when changing folders
-      setSelectedFiles([]); 
-      setThumbnails({});
-
-      const result = await window.api.filePicker.readDirectory(currentPath);
-
-      if (result.success) {
-        let filteredItems = result.items;
-
-        // Apply filter
-        if (filter === 'images') {
-          filteredItems = result.items.filter(item =>
-            item.isDirectory || item.mimeType.startsWith('image/')
-          );
-        } else if (filter === 'videos') {
-          filteredItems = result.items.filter(item =>
-            item.isDirectory || item.mimeType.startsWith('video/')
-          );
-        } else if (filter === 'media') {
-          filteredItems = result.items.filter(item =>
-            item.isDirectory ||
-            item.mimeType.startsWith('image/') ||
-            item.mimeType.startsWith('video/')
-          );
-        }
-
-        setItems(filteredItems);
-
-        // Load thumbnails for visible media files
-        filteredItems.forEach(item => {
-          if (!item.isDirectory && (item.mimeType.startsWith('image/') || item.mimeType.startsWith('video/'))) {
-            loadThumbnail(item.path);
-          }
-        });
-      } else {
-        setError(result.error || 'Failed to load directory');
-        setItems([]);
+    (async () => {
+      try {
+        const p = await api.local.places();
+        setPlaces(p || {});
+        open(p?.home || '/');
+      } catch (e) {
+        fail(e);
+        setLoading(false);
       }
+    })();
+  }, [open, fail]);
 
-      setLoading(false);
+  const items = useMemo(() => {
+    if (!dir) return [];
+    return dir.items
+      .filter((it) => (showHiddenFiles || !it.name.startsWith('.')) && matchesFilter(it, filter))
+      .sort((a, b) => (b.isDirectory - a.isDirectory) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }, [dir, filter, showHiddenFiles]);
+
+  const fileItems = useMemo(() => items.filter((i) => !i.isDirectory), [items]);
+
+  const toggle = (path, e) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (e?.shiftKey && anchor.current) {
+        const paths = fileItems.map((i) => i.path);
+        const a = paths.indexOf(anchor.current);
+        const b = paths.indexOf(path);
+        if (a !== -1 && b !== -1) {
+          const [lo, hi] = a < b ? [a, b] : [b, a];
+          for (let i = lo; i <= hi; i++) next.add(paths[i]);
+          return next;
+        }
+      }
+      if (next.has(path)) next.delete(path); else next.add(path);
+      return next;
+    });
+    anchor.current = path;
+  };
+
+  const itemFromEvent = (e) => {
+    const el = e.target.closest('[data-path]');
+    if (!el) return null;
+    return items.find((i) => i.path === el.dataset.path) || null;
+  };
+
+  const onGridClick = (e) => {
+    const item = itemFromEvent(e);
+    if (!item) return;
+    if (item.isDirectory) open(item.path);
+    else toggle(item.path, e);
+  };
+
+  const onGridDoubleClick = (e) => {
+    const item = itemFromEvent(e);
+    if (item && !item.isDirectory) onSelect([item.path]);
+  };
+
+  const onGridKey = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const item = itemFromEvent(e);
+    if (!item) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (item.isDirectory) open(item.path); else toggle(item.path, e);
+  };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+      else if (e.key === 'Backspace' && dir?.parent) { e.preventDefault(); open(dir.parent); }
     };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [dir, open, onClose]);
 
-    loadDirectory();
-  }, [currentPath, filter]);
+  const allSelected = fileItems.length > 0 && fileItems.every((i) => selected.has(i.path));
+  const selectAll = () => setSelected(allSelected ? new Set() : new Set(fileItems.map((i) => i.path)));
 
-  const loadThumbnail = async (filePath) => {
-    const result = await window.api.filePicker.getThumbnail(filePath);
-    if (result.success) {
-      setThumbnails(prev => ({ ...prev, [filePath]: result.thumbnail }));
-    }
-  };
-
-  // 💡 CHANGE 2: Fixed logic placement and added 'e' (event) argument
-  const handleItemClick = (e, item) => {
-    // If it's a directory, we just navigate, no selection logic needed
-    if (item.isDirectory) {
-      setCurrentPath(item.path);
-      return;
-    }
-
-    // Multi-select Logic
-    if (e.ctrlKey || e.metaKey) {
-      // Toggle selection
-      setSelectedFiles(prev => {
-        const exists = prev.find(f => f.path === item.path);
-        if (exists) return prev.filter(f => f.path !== item.path);
-        return [...prev, item];
-      });
-    } else if (e.shiftKey && selectedFiles.length > 0) {
-      // Simple append for shift click
-      // (To avoid duplicates, we filter first or use Set, but this is simple enough)
-      setSelectedFiles(prev => {
-         const exists = prev.find(f => f.path === item.path);
-         if (exists) return prev;
-         return [...prev, item];
-      });
-    } else {
-      // Single click replaces selection
-      setSelectedFiles([item]);
-    }
-  };
-
-  const handleItemDoubleClick = (item) => {
-    if (item.isDirectory) {
-      setCurrentPath(item.path);
-    } else {
-      // Immediate select of single file
-      onSelect([item.path]);
-    }
-  };
-
-  const handleSelect = () => {
-    // 💡 CHANGE 3: Pass the array of paths
-    if (selectedFiles.length > 0) {
-      onSelect(selectedFiles.map(f => f.path));
-    }
-  };
-
-  const handleGoUp = () => {
-    const parentPath = currentPath.split('/').slice(0, -1).join('/') || '/';
-    setCurrentPath(parentPath);
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Backspace') {
-      handleGoUp();
-    } else if (e.key === 'Enter' && selectedFiles.length > 0) {
-      handleSelect();
-    } else if (e.key === 'Escape') {
-      onClose();
-    }
-  };
-
-  const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-  };
-
-  const getFileIcon = (item) => {
-    if (item.isDirectory) {
-      return (
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="#8b8bb8">
-          <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-        </svg>
-      );
-    }
-    if (item.mimeType.startsWith('image/')) {
-      return (
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="#6366f1">
-          <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
-        </svg>
-      );
-    }
-    if (item.mimeType.startsWith('video/')) {
-      return (
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="#a78bfa">
-          <path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/>
-        </svg>
-      );
-    }
-    return (
-      <svg width="48" height="48" viewBox="0 0 24 24" fill="#6b7280">
-        <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
-      </svg>
-    );
-  };
-
-  const pathParts = currentPath.split('/').filter(Boolean);
+  // Breadcrumb from the absolute path
+  const crumbs = useMemo(() => {
+    if (!dir?.path) return [];
+    const parts = dir.path.split('/').filter(Boolean);
+    return parts.map((name, i) => ({ name, path: '/' + parts.slice(0, i + 1).join('/') }));
+  }, [dir]);
 
   return (
-    <div className="file-picker-overlay" onClick={onClose} onKeyDown={handleKeyDown} tabIndex={0}>
-      <div className="file-picker-modal" onClick={e => e.stopPropagation()}>
-        <div className="picker-header">
-          <h2>Select File</h2>
-          <button onClick={onClose} className="picker-close-btn">&times;</button>
-        </div>
+    <div className="cfp-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="cfp-modal" role="dialog" aria-modal="true" aria-label="Import from this PC">
+        <header className="cfp-header">
+          <h2>Import from this PC</h2>
+          <button onClick={onClose} className="cfp-close" aria-label="Close">×</button>
+        </header>
 
-        <div className="picker-body">
-          <div className="picker-sidebar">
-            <button className={`sidebar-item ${paths.home && currentPath === paths.home ? 'active' : ''}`} onClick={() => paths.home && setCurrentPath(paths.home)} disabled={!paths.home}>🏠 Home</button>
-            <button className={`sidebar-item ${paths.pictures && currentPath === paths.pictures ? 'active' : ''}`} onClick={() => paths.pictures && setCurrentPath(paths.pictures)} disabled={!paths.pictures}>🖼️ Pictures</button>
-            <button className={`sidebar-item ${paths.videos && currentPath === paths.videos ? 'active' : ''}`} onClick={() => paths.videos && setCurrentPath(paths.videos)} disabled={!paths.videos}>🎬 Videos</button>
-            <button className={`sidebar-item ${paths.downloads && currentPath === paths.downloads ? 'active' : ''}`} onClick={() => paths.downloads && setCurrentPath(paths.downloads)} disabled={!paths.downloads}>📥 Downloads</button>
-            <button className={`sidebar-item ${paths.documents && currentPath === paths.documents ? 'active' : ''}`} onClick={() => paths.documents && setCurrentPath(paths.documents)} disabled={!paths.documents}>📄 Documents</button>
-          </div>
+        <div className="cfp-body">
+          <nav className="cfp-places">
+            {PLACES.map(([key, icon, label]) => (
+              <button
+                key={key}
+                className={places[key] && dir?.path === places[key] ? 'active' : ''}
+                onClick={() => places[key] && open(places[key])}
+                disabled={!places[key]}
+              >
+                <span>{icon}</span>{label}
+              </button>
+            ))}
+          </nav>
 
-          <div className="picker-main">
-            <div className="picker-breadcrumb">
-              <button onClick={() => setCurrentPath('/')} className="breadcrumb-item">/</button>
-              {pathParts.map((part, index) => (
-                <React.Fragment key={index}>
-                  <span className="breadcrumb-separator">/</span>
-                  <button onClick={() => setCurrentPath('/' + pathParts.slice(0, index + 1).join('/'))} className="breadcrumb-item">{part}</button>
-                </React.Fragment>
-              ))}
+          <div className="cfp-main">
+            <div className="cfp-bar">
+              <button className="cfp-up" onClick={() => dir?.parent && open(dir.parent)} disabled={!dir?.parent} aria-label="Up one folder" title="Up (Backspace)">↑</button>
+              <div className="cfp-crumbs">
+                <button onClick={() => open('/')}>/</button>
+                {crumbs.map((c) => (
+                  <React.Fragment key={c.path}>
+                    <span>/</span>
+                    <button onClick={() => open(c.path)}>{c.name}</button>
+                  </React.Fragment>
+                ))}
+              </div>
             </div>
 
-            <div className="picker-grid">
-              {loading ? (
-                <div className="picker-loading">Loading...</div>
-              ) : error ? (
-                <div className="picker-error">{error}</div>
-              ) : items.length === 0 ? (
-                <div className="picker-empty">No files found</div>
-              ) : (
-                items.map(item => {
-                  // 💡 CHANGE 4: Render loop logic
-                  const isSelected = selectedFiles.some(f => f.path === item.path);
-
-                  return (
-                    <div
-                      key={item.path}
-                      className={`picker-item ${isSelected ? 'selected' : ''}`}
-                      onClick={(e) => handleItemClick(e, item)}
-                      onDoubleClick={() => handleItemDoubleClick(item)}
-                    >
-                      <div className="picker-item-preview">
-                        {thumbnails[item.path] ? (
-                          <img src={thumbnails[item.path]} alt={item.name} />
-                        ) : (
-                          <span className="picker-item-icon">{getFileIcon(item)}</span>
-                        )}
-                        {item.mimeType.startsWith('video/') && !item.isDirectory && (
-                          <span className="video-badge">▶</span>
-                        )}
-                      </div>
-                      <div className="picker-item-info">
-                        <span className="picker-item-name" title={item.name}>
-                          {item.name}
-                        </span>
-                        {!item.isDirectory && (
-                          <span className="picker-item-size">{formatFileSize(item.size)}</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="picker-footer">
-          <div className="picker-selected">
-            {selectedFiles.length === 0 
-              ? 'No file selected' 
-              : `${selectedFiles.length} file${selectedFiles.length > 1 ? 's' : ''} selected`}
-          </div>
-          <div className="picker-actions">
-            <button onClick={onClose} className="picker-btn cancel">Cancel</button>
-            <button
-              onClick={handleSelect}
-              className="picker-btn select"
-              disabled={selectedFiles.length === 0}
+            <div
+              className="cfp-grid"
+              onClick={onGridClick}
+              onDoubleClick={onGridDoubleClick}
+              onKeyDown={onGridKey}
             >
-              Select {selectedFiles.length > 0 ? `(${selectedFiles.length})` : ''}
-            </button>
+              {loading && !dir ? (
+                <div className="cfp-state">Loading…</div>
+              ) : error ? (
+                <div className="cfp-state cfp-error">{error}</div>
+              ) : items.length === 0 ? (
+                <div className="cfp-state">This folder is empty</div>
+              ) : (
+                items.map((item) => (
+                  <PickerItem key={item.path} item={item} selected={selected.has(item.path)} />
+                ))
+              )}
+              {loading && dir && <div className="cfp-loading-bar" />}
+            </div>
           </div>
         </div>
+
+        <footer className="cfp-footer">
+          <div className="cfp-footer-left">
+            <button className="cfp-btn ghost" onClick={selectAll} disabled={!fileItems.length}>
+              {allSelected ? 'Select none' : 'Select all'}
+            </button>
+            <label className="cfp-toggle">
+              <input type="checkbox" checked={showHiddenFiles} onChange={(e) => setShowHiddenFiles(e.target.checked)} />
+              Hidden files
+            </label>
+          </div>
+          <span className="cfp-count">{selected.size ? `${selected.size} selected` : 'Tap files to select'}</span>
+          <button onClick={onClose} className="cfp-btn">Cancel</button>
+          <button
+            onClick={() => onSelect(Array.from(selected))}
+            className="cfp-btn primary"
+            disabled={!selected.size}
+          >
+            Import{selected.size ? ` (${selected.size})` : ''}
+          </button>
+        </footer>
       </div>
     </div>
   );
