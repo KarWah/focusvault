@@ -9,6 +9,7 @@ import { formatSize, isThemeMedia, kindOf } from './vaultUtils';
 import { iconFor } from './icons';
 import { isDialogOpen } from './Dialogs';
 import { pauseThemeMedia } from './ThemeMedia';
+import PdfViewer from './PdfViewer';
 import './FileViewer.css';
 
 const TEXT_PREVIEW_BYTES = 1024 * 1024; // 1 MB
@@ -126,12 +127,7 @@ function Content({ file, onSessionExpired }) {
       );
     case 'pdf':
       return (
-        <div className="vv-pdf-wrap">
-          <iframe src={src} title={file.name} className="vv-pdf" />
-          <a className="vv-pdf-open" href={src} target="_blank" rel="noopener noreferrer">
-            Open in new tab
-          </a>
-        </div>
+        <PdfViewer src={src} name={file.name} onSessionExpired={onSessionExpired} />
       );
     case 'text':
       return <TextPreview file={file} onSessionExpired={onSessionExpired} />;
@@ -226,7 +222,7 @@ const FileViewer = ({ files, index, onIndexChange, onClose, onAction, onSessionE
     touch.current = null;
     if (!start || e.changedTouches.length !== 1) return;
     // Ignore swipes that start on media controls / scrollable text.
-    if (e.target.closest('video, audio, .vv-text-wrap, iframe')) return;
+    if (e.target.closest('video, audio, .vv-text-wrap, .vv-pdf-wrap, iframe')) return;
     if (window.visualViewport && window.visualViewport.scale > 1.05) return; // user is zoomed in
     const t = e.changedTouches[0];
     const dx = t.clientX - start.x;
