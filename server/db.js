@@ -2,6 +2,8 @@
 const { DatabaseSync } = require('node:sqlite');
 const fs = require('fs');
 const { DB_PATH, DATA_DIR } = require('./config');
+const bus = require('./bus');
+const emit = (kind, action, id, item, source = 'local') => bus.emit('change', { kind, action, id, item, source });
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(DB_PATH);
@@ -74,14 +76,16 @@ const toTodo = (r) => r && ({ ...r, completed: !!r.completed });
 const todos = {
   list: () => db.prepare('SELECT * FROM todos ORDER BY id').all().map(toTodo),
   get: (id) => toTodo(plain(db.prepare('SELECT * FROM todos WHERE id = ?').get(id))),
-  create(t) {
+  create(t, source) {
     const info = db.prepare(`INSERT INTO todos (title, description, completed, priority, category, dueDate, dueTime, createdAt)
       VALUES (?, ?, 0, ?, ?, ?, ?, ?)`).run(
       t.title, t.description ?? null, t.priority ?? 'medium', t.category ?? 'personal',
       t.dueDate ?? null, t.dueTime ?? null, new Date().toISOString());
-    return todos.get(Number(info.lastInsertRowid));
+    const item = todos.get(Number(info.lastInsertRowid));
+    emit('todo', 'create', item.id, item, source);
+    return item;
   },
-  update(id, changes) {
+  update(id, changes, source) {
     const current = todos.get(id);
     if (!current) return null;
     const keys = Object.keys(changes).filter(k => TODO_FIELDS.includes(k));
@@ -93,9 +97,15 @@ const todos = {
     if (keys.length) {
       db.prepare(`UPDATE todos SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`).run(...values, id);
     }
-    return todos.get(id);
+    const item = todos.get(id);
+    if (keys.length) emit('todo', 'update', id, item, source);
+    return item;
   },
-  remove: (id) => db.prepare('DELETE FROM todos WHERE id = ?').run(id).changes > 0,
+  remove(id, source) {
+    const ok = db.prepare('DELETE FROM todos WHERE id = ?').run(id).changes > 0;
+    if (ok) emit('todo', 'delete', id, null, source);
+    return ok;
+  },
 };
 
 // ---------- events ----------
@@ -105,22 +115,30 @@ const toEvent = (r) => r && ({ ...r, notify: !!r.notify });
 const events = {
   list: () => db.prepare('SELECT * FROM events ORDER BY date, id').all().map(toEvent),
   get: (id) => toEvent(plain(db.prepare('SELECT * FROM events WHERE id = ?').get(id))),
-  create(e) {
+  create(e, source) {
     const info = db.prepare(`INSERT INTO events (title, date, type, notify, notifyTime, createdAt)
       VALUES (?, ?, ?, ?, ?, ?)`).run(
       e.title, e.date, e.type ?? 'note', e.notify ? 1 : 0, e.notifyTime ?? null, new Date().toISOString());
-    return events.get(Number(info.lastInsertRowid));
+    const item = events.get(Number(info.lastInsertRowid));
+    emit('event', 'create', item.id, item, source);
+    return item;
   },
-  update(id, changes) {
+  update(id, changes, source) {
     if (!events.get(id)) return null;
     const keys = Object.keys(changes).filter(k => EVENT_FIELDS.includes(k));
     if (keys.length) {
       const values = keys.map(k => (k === 'notify' ? (changes[k] ? 1 : 0) : changes[k] ?? null));
       db.prepare(`UPDATE events SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`).run(...values, id);
     }
-    return events.get(id);
+    const item = events.get(id);
+    if (keys.length) emit('event', 'update', id, item, source);
+    return item;
   },
-  remove: (id) => db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0,
+  remove(id, source) {
+    const ok = db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0;
+    if (ok) emit('event', 'delete', id, null, source);
+    return ok;
+  },
 };
 
 // ---------- files ----------

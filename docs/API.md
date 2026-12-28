@@ -105,3 +105,39 @@ Reminders are sent by the server (Web Push to subscribed devices; optional Teleg
 The app opens on the todo dashboard. The vault is reached by **Ctrl+Shift+L** (desktop) or a
 **long-press (~700 ms) on the "FocusVault" brand title** (touch/phone). Both open the unlock prompt
 (or the setup prompt if `status.setup === false`). Ctrl+Shift+L inside the vault locks it.
+
+## Additions (in progress — see sections below; owners noted)
+
+### Recurrence (shared schema)
+```
+Recurrence { freq:'daily'|'weekly'|'monthly'|'yearly', interval:int>=1,
+             weekdays?: int[] (0=Sun..6, weekly only), until?: 'YYYY-MM-DD' } | null
+Todo.recurrence, Event.recurrence  (events: e.g. yearly birthdays; expanded for display client-side)
+```
+Completing a recurring todo (`PATCH {completed:true}`) records the completion (XP, history) and
+**rolls the task forward**: `dueDate` moves to the next occurrence and `completed` stays false.
+The response is the updated Todo plus `rolledOver:true` and `completedOccurrence:'YYYY-MM-DD'`.
+If the next occurrence would be after `until`, the task is completed normally.
+
+### Google Calendar (owner: google agent) — `server/google/`, routes under `/api/google/*`
+Read-only Google events shown in FocusVault:
+```
+GoogleEvent { id, title, start: ISO datetime | 'YYYY-MM-DD', end, allDay:boolean, htmlLink, calendarName, color? }
+GET /api/google/events?from=YYYY-MM-DD&to=YYYY-MM-DD  -> { connected:boolean, events: GoogleEvent[] }
+```
+UI: `src/components/SFWMode/GoogleCalendarSettings.jsx` (default export, no props) is rendered by
+the todo Settings page under "Integrations"; `src/components/SFWMode/useGoogleEvents.js`
+(`export default function useGoogleEvents(fromDate, toDate) -> GoogleEvent[]`, [] when not
+connected) is used by the calendar/day views.
+
+### App login / public mode (owner: lead)
+When `FOCUSVAULT_PUBLIC=1` (hosted on the internet) every `/api` route except `/api/auth/*`,
+`/api/health` requires an app session (cookie `fv_app`, 30 days). Locally/Tailscale it is off.
+```
+GET  /api/auth/status -> { required:boolean, loggedIn:boolean, setup:boolean }
+POST /api/auth/setup  { username, password }   (first run in public mode)
+POST /api/auth/login  { username, password }
+POST /api/auth/logout
+```
+Any 401 with `{ error, code:'app_login' }` means "show the app login screen" (App.jsx handles it).
+The vault password stays separate.
