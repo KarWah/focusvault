@@ -1,0 +1,23 @@
+/* Shared by TaskForm, CalendarModal and NotificationSettings */
+.sfw-theme .fv-form { display: flex; flex-direction: column; gap: 14px; }
+
+.sfw-theme .fv-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sfw-theme .fv-clearable { display: flex; align-items: center; gap: 4px; }
+.sfw-theme .fv-clearable .fv-input { flex: 1; min-width: 0; }
+
+.sfw-theme .fv-form-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 107, 107, 0.12);
+  color: var(--error-color);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 420px) {
+  .sfw-theme .fv-form-row { grid-template-columns: 1fr; }
+}

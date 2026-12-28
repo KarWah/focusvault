@@ -1,270 +1,260 @@
-import React, { useState } from 'react';
-import CustomFilePicker from './CustomFilePicker';
+import React, { useEffect, useRef, useState } from 'react';
+import { DEFAULT_THEME, imageFileToDataUrl } from './vaultUtils';
+import { confirmDialog, toast } from './Dialogs';
 import './ThemeCustomizer.css';
 
-const ThemeCustomizer = ({ theme, stickers, onSave, onClose, onStickerAdd, onStickerDelete }) => {
-  const [activeTab, setActiveTab] = useState('colors');
-  const [colors, setColors] = useState(theme.colors);
-  const [backgroundImage, setBackgroundImage] = useState(theme.backgroundImage);
+const COLOR_FIELDS = [
+  { key: 'primary', label: 'Primary', description: 'Buttons, highlights' },
+  { key: 'secondary', label: 'Secondary', description: 'Secondary accents' },
+  { key: 'accent', label: 'Accent', description: 'Badges, focus rings' },
+  { key: 'background', label: 'Background', description: 'Main background' },
+  { key: 'surface', label: 'Surface', description: 'Cards, panels' },
+  { key: 'text', label: 'Text', description: 'Primary text' },
+];
+
+const POSITIONS = [
+  'top left', 'top center', 'top right',
+  'center left', 'center center', 'center right',
+  'bottom left', 'bottom center', 'bottom right',
+];
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Props: theme, stickers, stickersVisible, onSave(theme) -> Promise, onClose,
+ *        onStickerAdd(dataUrl) -> Promise, onStickerDelete(id), onStickersClear()
+ */
+const ThemeCustomizer = ({
+  theme, stickers, stickersVisible, onSave, onClose, onStickerAdd, onStickerDelete, onStickersClear,
+}) => {
+  const [tab, setTab] = useState('colors');
+  const [colors, setColors] = useState({ ...DEFAULT_THEME.colors, ...theme.colors });
+  const [backgroundImage, setBackgroundImage] = useState(theme.backgroundImage || null);
   const [backgroundSize, setBackgroundSize] = useState(theme.backgroundSize || 'cover');
   const [backgroundPosition, setBackgroundPosition] = useState(theme.backgroundPosition || 'center center');
-  const [showFilePicker, setShowFilePicker] = useState(false);
-  const [pickerType, setPickerType] = useState(null); // 'background' or 'sticker'
+  const [busy, setBusy] = useState('');
+  const bgInput = useRef(null);
+  const stickerInput = useRef(null);
 
-  const colorFields = [
-    { key: 'primary', label: 'Primary', description: 'Buttons, highlights' },
-    { key: 'secondary', label: 'Secondary', description: 'Accents, links' },
-    { key: 'accent', label: 'Accent', description: 'Special elements' },
-    { key: 'background', label: 'Background', description: 'Main background' },
-    { key: 'surface', label: 'Surface', description: 'Cards, panels' },
-    { key: 'text', label: 'Text', description: 'Primary text color' },
-  ];
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
-  const handleColorChange = (key, value) => {
-    setColors(prev => ({ ...prev, [key]: value }));
+  const setColor = (key, value) => setColors((prev) => ({ ...prev, [key]: value }));
+
+  const pickBackground = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy('Processing image…');
+    try {
+      setBackgroundImage(await imageFileToDataUrl(file, 1920, { keepGifBytes: 2 * 1024 * 1024 }));
+    } catch (err) {
+      toast(`Could not use that image: ${err.message}`, { type: 'error' });
+    }
+    setBusy('');
   };
 
-  const handleImportBackground = () => {
-    setPickerType('background');
-    setShowFilePicker(true);
-  };
-
-  const handleClearBackground = () => {
-    setBackgroundImage(null);
-  };
-
-  const handleImportSticker = () => {
-    setPickerType('sticker');
-    setShowFilePicker(true);
-  };
-
-  const handleFilePickerSelect = async (filePath) => {
-    setShowFilePicker(false);
-    const result = await window.api.vault.loadImageFromPath(filePath);
-    if (result.success) {
-      if (pickerType === 'background') {
-        setBackgroundImage(result.imageData);
-      } else if (pickerType === 'sticker') {
-        onStickerAdd(result.imageData);
+  const pickStickers = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    setBusy('Adding sticker…');
+    for (const file of files) {
+      try {
+        const data = await imageFileToDataUrl(file, 512, { alpha: true });
+        await onStickerAdd(data);
+      } catch (err) {
+        toast(`${file.name}: ${err.message}`, { type: 'error' });
       }
     }
-    setPickerType(null);
+    setBusy('');
   };
 
-  const handleSave = () => {
-    onSave({
-      colors,
-      backgroundImage,
-      backgroundSize,
-      backgroundPosition
-    });
-    onClose();
+  const clearStickers = async () => {
+    if (await confirmDialog({ title: 'Remove all stickers?', confirmLabel: 'Remove all', danger: true })) {
+      onStickersClear();
+    }
   };
 
-  const handleReset = () => {
-    const defaultTheme = {
-      colors: {
-        primary: '#7c3aed',
-        secondary: '#4f46e5',
-        accent: '#ec4899',
-        background: '#1a1b26',
-        surface: '#24283b',
-        text: '#c0caf5'
-      },
-      backgroundImage: null,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center center'
-    };
-    setColors(defaultTheme.colors);
-    setBackgroundImage(defaultTheme.backgroundImage);
-    setBackgroundSize(defaultTheme.backgroundSize);
-    setBackgroundPosition(defaultTheme.backgroundPosition);
+  const save = async () => {
+    const bad = COLOR_FIELDS.find((f) => !HEX.test(colors[f.key]));
+    if (bad) {
+      setTab('colors');
+      toast(`${bad.label} color must look like #a1b2c3`, { type: 'error' });
+      return;
+    }
+    setBusy('Saving…');
+    const ok = await onSave({ colors, backgroundImage, backgroundSize, backgroundPosition });
+    setBusy('');
+    if (ok !== false) onClose();
+  };
+
+  const reset = () => {
+    setColors(DEFAULT_THEME.colors);
+    setBackgroundImage(null);
+    setBackgroundSize('cover');
+    setBackgroundPosition('center center');
+  };
+
+  // Live preview of the colors inside the modal itself.
+  const previewVars = {
+    '--tc-primary': HEX.test(colors.primary) ? colors.primary : undefined,
+    '--tc-surface': HEX.test(colors.surface) ? colors.surface : undefined,
+    '--tc-bg': HEX.test(colors.background) ? colors.background : undefined,
+    '--tc-text': HEX.test(colors.text) ? colors.text : undefined,
+    '--tc-accent': HEX.test(colors.accent) ? colors.accent : undefined,
   };
 
   return (
-    <div className="theme-customizer-overlay" onClick={onClose}>
-      <div className="theme-customizer-modal" onClick={e => e.stopPropagation()}>
-        <div className="customizer-header">
-          <h2>Customize Vault</h2>
-          <button onClick={onClose} className="customizer-close-btn">&times;</button>
+    <div className="tc-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="tc-modal" role="dialog" aria-modal="true" aria-label="Customize vault" style={previewVars}>
+        <header className="tc-header">
+          <h2>Customize vault</h2>
+          <button onClick={onClose} className="tc-close" aria-label="Close">×</button>
+        </header>
+
+        <div className="tc-tabs" role="tablist">
+          {['colors', 'background', 'stickers'].map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              className={tab === t ? 'active' : ''}
+              onClick={() => setTab(t)}
+            >
+              {t[0].toUpperCase() + t.slice(1)}
+            </button>
+          ))}
         </div>
 
-        <div className="customizer-tabs">
-          <button
-            className={`tab-btn ${activeTab === 'colors' ? 'active' : ''}`}
-            onClick={() => setActiveTab('colors')}
-          >
-            Colors
-          </button>
-          <button
-            className={`tab-btn ${activeTab === 'background' ? 'active' : ''}`}
-            onClick={() => setActiveTab('background')}
-          >
-            Background
-          </button>
-          <button
-            className={`tab-btn ${activeTab === 'stickers' ? 'active' : ''}`}
-            onClick={() => setActiveTab('stickers')}
-          >
-            Stickers
-          </button>
-        </div>
-
-        <div className="customizer-content">
-          {/* COLORS TAB */}
-          {activeTab === 'colors' && (
-            <div className="colors-panel">
-              {colorFields.map(field => (
-                <div key={field.key} className="color-field">
-                  <div className="color-info">
-                    <label>{field.label}</label>
-                    <span className="color-description">{field.description}</span>
+        <div className="tc-content">
+          {tab === 'colors' && (
+            <div className="tc-colors">
+              {COLOR_FIELDS.map((f) => (
+                <div key={f.key} className="tc-color-row">
+                  <div className="tc-color-info">
+                    <label htmlFor={`tc-${f.key}`}>{f.label}</label>
+                    <span>{f.description}</span>
                   </div>
-                  <div className="color-input-wrapper">
-                    <input
-                      type="color"
-                      value={colors[field.key]}
-                      onChange={(e) => handleColorChange(field.key, e.target.value)}
-                      className="color-picker"
-                    />
-                    <input
-                      type="text"
-                      value={colors[field.key]}
-                      onChange={(e) => handleColorChange(field.key, e.target.value)}
-                      className="color-hex"
-                      placeholder="#000000"
-                    />
-                  </div>
+                  <input
+                    type="color"
+                    value={HEX.test(colors[f.key]) ? colors[f.key] : '#000000'}
+                    onChange={(e) => setColor(f.key, e.target.value)}
+                    className="tc-swatch"
+                    aria-label={`${f.label} color`}
+                  />
+                  <input
+                    id={`tc-${f.key}`}
+                    type="text"
+                    value={colors[f.key]}
+                    onChange={(e) => setColor(f.key, e.target.value.trim())}
+                    className={`tc-hex${HEX.test(colors[f.key]) ? '' : ' invalid'}`}
+                    maxLength={7}
+                    spellCheck={false}
+                  />
                 </div>
               ))}
+              <div className="tc-preview">
+                <div className="tc-preview-card">
+                  <span className="tc-preview-title">Preview</span>
+                  <span className="tc-preview-chip">Badge</span>
+                  <button type="button" className="tc-preview-btn">Button</button>
+                </div>
+              </div>
             </div>
           )}
 
-          {/* BACKGROUND TAB */}
-          {activeTab === 'background' && (
-            <div className="background-panel">
-              <div className="background-preview" style={{
-                backgroundImage: backgroundImage ? `url(${backgroundImage})` : 'none',
-                backgroundSize: backgroundSize,
-                backgroundPosition: backgroundPosition,
-                backgroundRepeat: 'no-repeat'
-              }}>
-                {!backgroundImage && (
-                  <div className="no-background">No background image</div>
-                )}
+          {tab === 'background' && (
+            <div className="tc-bg">
+              <div
+                className="tc-bg-preview"
+                style={{
+                  backgroundImage: backgroundImage ? `url(${backgroundImage})` : 'none',
+                  backgroundSize,
+                  backgroundPosition,
+                }}
+              >
+                {!backgroundImage && <span>No background image</span>}
               </div>
 
-              <div className="background-actions">
-                <button onClick={handleImportBackground} className="action-btn">
-                  Upload Image
+              <div className="tc-row">
+                <button className="tc-btn" onClick={() => bgInput.current?.click()} disabled={!!busy}>
+                  {backgroundImage ? 'Change image' : 'Choose image'}
                 </button>
                 {backgroundImage && (
-                  <button onClick={handleClearBackground} className="action-btn danger">
-                    Remove
-                  </button>
+                  <button className="tc-btn danger" onClick={() => setBackgroundImage(null)}>Remove</button>
                 )}
               </div>
 
               {backgroundImage && (
                 <>
-                  {/* Size options */}
-                  <div className="background-option">
-                    <label>Size</label>
-                    <div className="size-options">
-                      <button
-                        className={`size-btn ${backgroundSize === 'cover' ? 'active' : ''}`}
-                        onClick={() => setBackgroundSize('cover')}
-                      >
-                        Cover
-                      </button>
-                      <button
-                        className={`size-btn ${backgroundSize === 'contain' ? 'active' : ''}`}
-                        onClick={() => setBackgroundSize('contain')}
-                      >
-                        Contain
-                      </button>
-                      <button
-                        className={`size-btn ${backgroundSize === 'auto' ? 'active' : ''}`}
-                        onClick={() => setBackgroundSize('auto')}
-                      >
-                        Original
-                      </button>
+                  <div className="tc-option">
+                    <span className="tc-label">Size</span>
+                    <div className="tc-seg">
+                      {[['cover', 'Cover'], ['contain', 'Contain'], ['auto', 'Original']].map(([v, l]) => (
+                        <button key={v} className={backgroundSize === v ? 'active' : ''} onClick={() => setBackgroundSize(v)}>{l}</button>
+                      ))}
                     </div>
                   </div>
-
-                  {/* Position grid */}
-                  <div className="background-option">
-                    <label>Position</label>
-                    <div className="position-grid">
-                      {['top left', 'top center', 'top right',
-                        'center left', 'center center', 'center right',
-                        'bottom left', 'bottom center', 'bottom right'].map(pos => (
+                  <div className="tc-option">
+                    <span className="tc-label">Position</span>
+                    <div className="tc-pos-grid">
+                      {POSITIONS.map((pos) => (
                         <button
                           key={pos}
-                          className={`position-btn ${backgroundPosition === pos ? 'active' : ''}`}
+                          className={backgroundPosition === pos ? 'active' : ''}
                           onClick={() => setBackgroundPosition(pos)}
                           title={pos}
-                        >
-                          <span className="position-dot"></span>
-                        </button>
+                          aria-label={pos}
+                        ><span /></button>
                       ))}
                     </div>
                   </div>
                 </>
               )}
-
-              <p className="background-tip">
-                Tip: Use dark or semi-transparent images for best readability
-              </p>
+              <p className="tc-tip">Images are downscaled to 1920 px. Dark images read best.</p>
             </div>
           )}
 
-          {/* STICKERS TAB */}
-          {activeTab === 'stickers' && (
-            <div className="stickers-panel">
-              <div className="stickers-grid">
-                {stickers.map(sticker => (
-                  <div key={sticker.id} className="sticker-item">
-                    <img src={sticker.imageData} alt="Sticker" />
-                    <button
-                      onClick={() => onStickerDelete(sticker.id)}
-                      className="sticker-delete-btn"
-                    >
-                      &times;
-                    </button>
+          {tab === 'stickers' && (
+            <div className="tc-stickers">
+              <div className="tc-sticker-grid">
+                {stickers.map((s) => (
+                  <div key={s.id} className="tc-sticker">
+                    <img src={s.imageData} alt="" />
+                    <button onClick={() => onStickerDelete(s.id)} aria-label="Remove sticker">×</button>
                   </div>
                 ))}
-                <button onClick={handleImportSticker} className="add-sticker-btn">
-                  + Add Sticker
+                <button className="tc-sticker-add" onClick={() => stickerInput.current?.click()} disabled={!!busy}>
+                  <span>+</span>Add
                 </button>
               </div>
-              <p className="stickers-tip">
-                Drag stickers anywhere on the vault screen after adding them
+              {stickers.length > 0 && (
+                <button className="tc-btn danger tc-clear" onClick={clearStickers}>Remove all stickers</button>
+              )}
+              <p className="tc-tip">
+                Drag stickers anywhere on the vault; pull the round handle to resize. Tap a sticker on a
+                touchscreen to show its controls.
+                {!stickersVisible && ' Stickers are hidden on narrow screens.'}
               </p>
             </div>
           )}
         </div>
 
-        <div className="customizer-footer">
-          <button onClick={handleReset} className="reset-btn">
-            Reset to Default
-          </button>
-          <div className="footer-actions">
-            <button onClick={onClose} className="cancel-btn">Cancel</button>
-            <button onClick={handleSave} className="save-btn">Save Changes</button>
-          </div>
-        </div>
+        <footer className="tc-footer">
+          <button onClick={reset} className="tc-btn ghost">Reset</button>
+          <span className="tc-busy">{busy}</span>
+          <button onClick={onClose} className="tc-btn">Cancel</button>
+          <button onClick={save} className="tc-btn primary" disabled={!!busy}>Save</button>
+        </footer>
 
-        {showFilePicker && (
-          <CustomFilePicker
-            onSelect={handleFilePickerSelect}
-            onClose={() => {
-              setShowFilePicker(false);
-              setPickerType(null);
-            }}
-            filter="images"
-          />
-        )}
+        <input ref={bgInput} type="file" accept="image/*" hidden onChange={pickBackground} />
+        <input ref={stickerInput} type="file" accept="image/*" multiple hidden onChange={pickStickers} />
       </div>
     </div>
   );

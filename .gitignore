@@ -4,8 +4,13 @@ release/
 *.db
 *.db-shm
 *.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 .DS_Store
 .env
+.env.*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+.claude/settings.local.json

@@ -1,629 +1,333 @@
-/* src/components/SFWMode/TodoList.css */
-
-/* --- 1. Main Layout Grid --- */
-.todo-dashboard {
+/* ---------- Layout ---------- */
+.sfw-theme .fv-dashboard {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 350px 1fr;
-  height: 100vh;
-  background-color: var(--bg-primary);
+  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--bg-primary);
   color: var(--text-primary);
 }
 
-/* --- 2. Sidebar --- */
-.dashboard-sidebar {
-  background-color: var(--bg-secondary);
-  border-right: 1px solid var(--border-color);
-  padding: 20px;
+.sfw-theme .fv-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
+  padding: 20px 18px;
+  padding-left: calc(18px + env(safe-area-inset-left, 0px));
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
   overflow-y: auto;
 }
 
-.app-brand h1 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 5px;
+.sfw-theme .fv-main {
+  min-width: 0;
+  overflow-y: auto;
+  padding-right: env(safe-area-inset-right, 0px);
+  scroll-padding-top: 160px;
 }
 
-.app-brand p {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-}
+.sfw-theme .fv-mobile-only { display: none; }
 
-/* --- 3. Calendar Overrides --- */
-.sleek-calendar {
-  width: 100% !important;
-  background: var(--bg-primary) !important;
-  border: 1px solid var(--border-color) !important;
-  border-radius: 12px;
-  font-family: inherit !important;
-  color: var(--text-primary) !important;
-  padding: 10px;
-  box-shadow: var(--shadow-sm);
-}
-
-.react-calendar__navigation button {
-  color: var(--text-primary) !important;
-  min-width: 44px;
-  background: none;
-  font-size: 1rem;
-  font-weight: 600;
-  margin-top: 8px;
-}
-.react-calendar__navigation button:enabled:hover,
-.react-calendar__navigation button:enabled:focus {
-  background-color: var(--bg-tertiary) !important;
-  border-radius: 6px;
-}
-
-.react-calendar__month-view__weekdays {
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  text-decoration: none !important;
-}
-
-.react-calendar__tile {
-  background: none;
-  color: var(--text-primary);
-  border-radius: 8px;
-  font-size: 0.9rem;
-  padding: 12px 6px !important;
-  transition: all 0.2s;
-  position: relative; /* Required for dot indicators */
-}
-
-.react-calendar__tile:enabled:hover,
-.react-calendar__tile:enabled:focus {
-  background-color: var(--bg-tertiary) !important;
-}
-
-.react-calendar__tile--now {
-  background: var(--bg-tertiary) !important;
-  color: var(--primary-color) !important;
-  font-weight: bold;
-}
-
-.react-calendar__tile--active {
-  background: var(--primary-color) !important;
-  color: #fff !important; 
-  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-}
-
-.calendar-indicators {
+/* ---------- Brand ---------- */
+.sfw-theme .fv-brand-row {
   display: flex;
-  gap: 3px;
-  justify-content: center;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sfw-theme .fv-brand {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  cursor: default;
+}
+
+.sfw-theme .fv-brand h1 {
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.sfw-theme .fv-brand p {
+  font-size: 0.8rem;
+  color: var(--text-tertiary);
+  margin-top: 2px;
+}
+
+/* ---------- Calendar ---------- */
+.sfw-theme .fv-calendar.react-calendar {
+  width: 100%;
+  max-width: none;
+  padding: 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  font-family: inherit;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.sfw-theme .fv-calendar .react-calendar__navigation { margin-bottom: 4px; height: 40px; }
+
+.sfw-theme .fv-calendar .react-calendar__navigation button {
+  min-width: 40px;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.sfw-theme .fv-calendar .react-calendar__navigation button:enabled:hover,
+.sfw-theme .fv-calendar .react-calendar__navigation button:enabled:focus {
+  background: var(--bg-tertiary);
+}
+
+.sfw-theme .fv-calendar .react-calendar__navigation button:disabled { background: none; opacity: 0.4; }
+
+.sfw-theme .fv-calendar .react-calendar__month-view__weekdays {
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: var(--text-tertiary);
+}
+
+.sfw-theme .fv-calendar .react-calendar__month-view__weekdays abbr { text-decoration: none; }
+
+.sfw-theme .fv-calendar .react-calendar__tile {
+  position: relative;
+  min-height: 40px;
+  padding: 10px 2px 12px;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+.sfw-theme .fv-calendar .react-calendar__month-view__days__day--weekend { color: var(--text-secondary); }
+.sfw-theme .fv-calendar .react-calendar__month-view__days__day--neighboringMonth { color: var(--text-tertiary); opacity: 0.55; }
+
+.sfw-theme .fv-calendar .react-calendar__tile:enabled:hover,
+.sfw-theme .fv-calendar .react-calendar__tile:enabled:focus { background: var(--bg-tertiary); }
+
+.sfw-theme .fv-calendar .react-calendar__tile--now {
+  background: var(--bg-tertiary);
+  color: var(--primary-color);
+  font-weight: 700;
+}
+
+.sfw-theme .fv-calendar .react-calendar__tile--active,
+.sfw-theme .fv-calendar .react-calendar__tile--active:enabled:hover,
+.sfw-theme .fv-calendar .react-calendar__tile--active:enabled:focus {
+  background: var(--primary-color);
+  color: #0b1a26;
+  font-weight: 700;
+}
+
+.sfw-theme .fv-cal-dots {
   position: absolute;
-  bottom: 4px;
   left: 0;
   right: 0;
-}
-.dot { width: 6px; height: 6px; border-radius: 50%; }
-.task-dot { background-color: var(--warning-color); }
-.event-dot { background-color: #3b82f6; } /* Blue dot for events/notes */
-.react-calendar__tile--active .dot { background-color: rgba(255,255,255,0.9); }
-
-
-/* --- 4. Main Content Area --- */
-.dashboard-main {
+  bottom: 4px;
   display: flex;
-  flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
+  justify-content: center;
+  gap: 3px;
 }
 
-.day-overview {
-  background-color: var(--bg-primary);
-  padding: 25px 30px;
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
+.sfw-theme .fv-dot { width: 5px; height: 5px; border-radius: 50%; }
+.sfw-theme .fv-dot-task { background: var(--warning-color); }
+.sfw-theme .fv-dot-event { background: var(--primary-color); }
+.sfw-theme .react-calendar__tile--active .fv-dot { background: #0b1a26; }
 
-.day-header {
+.sfw-theme .fv-cal-toggle {
+  width: 100%;
+  min-height: 44px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 
-.day-header h2 {
-  font-size: 1.8rem;
-  color: var(--text-primary);
-}
+.sfw-theme .fv-cal-toggle-hint { font-size: 0.8rem; font-weight: 500; color: var(--text-tertiary); }
 
-.day-actions .sleek-btn {
+.sfw-theme .fv-settings-btn { margin-top: auto; width: 100%; min-height: 44px; }
+
+/* ---------- Banner ---------- */
+.sfw-theme .fv-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 28px 0;
+  padding: 10px 12px 10px 16px;
+  border-radius: 10px;
+  background: rgba(255, 107, 107, 0.12);
+  color: var(--error-color);
   font-size: 0.9rem;
-  padding: 8px 16px;
 }
 
-.day-content-grid {
+/* ---------- Day overview ---------- */
+.sfw-theme .fv-day {
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.sfw-theme .fv-day-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sfw-theme .fv-day-header h2 { font-size: 1.6rem; font-weight: 750; letter-spacing: -0.01em; }
+.sfw-theme .fv-day-sub { font-size: 0.88rem; color: var(--text-tertiary); margin-top: 2px; }
+.sfw-theme .fv-day-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.sfw-theme .fv-day-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
 }
 
-.day-section h4 {
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  margin-bottom: 10px;
-  letter-spacing: 0.5px;
-}
+.sfw-theme .fv-day-col { min-width: 0; }
 
-.empty-day-text {
-  color: var(--text-tertiary);
-  font-size: 0.9rem;
-  font-style: italic;
-}
-
-.note-card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  padding: 12px;
-  border-radius: 8px;
+.sfw-theme .fv-day-col-title {
   margin-bottom: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.note-card.type-birthday { border-left: 3px solid var(--info-color); }
-.note-card.type-deadline { border-left: 3px solid var(--error-color); }
-.note-card.type-note { border-left: 3px solid var(--success-color); }
-
-.tasks-content {
-  flex: 1;
-  overflow: hidden;
-  background-color: var(--bg-primary);
-  padding: 0; 
-}
-
-
-/* --- 5. CALENDAR SPECIFIC MODAL STYLING --- */
-/* Renamed to avoid clash with global generic Modal.css */
-
-.calendar-modal-overlay {
-  position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  backdrop-filter: blur(4px);
-  animation: fadeIn 0.2s ease;
-}
-
-.calendar-modal-content {
-  background: var(--bg-secondary);
-  width: 450px;
-  border-radius: 12px;
-  box-shadow: var(--shadow-lg);
-  border: 1px solid var(--border-color);
-  overflow: hidden;
-  /* Using slideUp animation defined at the bottom */
-  animation: slideUp 0.2s ease forwards; 
-}
-
-.modal-header {
-  padding: 15px 20px;
-  background: var(--bg-primary);
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.modal-header h3 {
-  margin: 0;
-  font-size: 1.1rem;
-  color: var(--text-primary);
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 1.5rem;
-  cursor: pointer;
-  line-height: 1;
-}
-.close-btn:hover { color: var(--text-primary); }
-
-.modal-body {
-  padding: 20px;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-
-.events-list {
-  margin-bottom: 20px;
-  max-height: 150px;
-  overflow-y: auto;
-}
-
-.event-item {
-  background: var(--bg-primary);
-  padding: 10px 12px;
-  border-radius: 6px;
-  margin-bottom: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border: 1px solid var(--border-color);
-}
-
-.add-event-form h4 {
-  margin-top: 0;
-  margin-bottom: 10px;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-
-.form-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 15px;
-}
-
-/* Form Inputs Specific to this Modal */
-.form-row .sleek-select {
-  flex: 1;
-  min-width: 140px;
-  max-width: 180px;
-  margin-bottom: 0;
-}
-
-.form-row input[type="time"],
-.form-row input[type="date"] {
-  width: auto;
-  min-width: 100px;
-  flex: 1;
-  margin-bottom: 0;
-  padding: 8px 12px;
-}
-
-.form-row .date-input {
-  max-width: 160px;
-}
-
-.form-row .time-input {
-  max-width: 120px;
-  flex: none;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-weight: 500;
-}
-
-
-/* --- 6. UNIFIED SLEEK INPUTS & BUTTONS --- */
-
-.sleek-input, 
-.sleek-select {
-  width: 100%;
-  padding: 12px 16px;
-  margin-bottom: 15px;
-  background-color: var(--bg-tertiary);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
-  border-radius: 8px;
-  font-size: 0.95rem;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.sleek-input:focus, 
-.sleek-select:focus {
-  outline: none;
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 3px rgba(77, 171, 247, 0.15);
-}
-
-/* ⚡ FIX: Explicitly style options to prevent flickering/transparency issues */
-.sleek-select option {
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  padding: 10px;
-}
-
-/* Dropdown Arrow */
-.sleek-select {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23CED4DA%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 10px auto;
-  padding-right: 36px;
-  cursor: pointer;
-}
-
-.sleek-btn {
-  padding: 10px 20px;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
+  font-size: 0.74rem;
   font-weight: 700;
-  font-size: 0.9rem;
-  transition: transform 0.1s, opacity 0.2s, background-color 0.2s;
-  display: inline-flex;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.sfw-theme .fv-empty-small { font-size: 0.88rem; color: var(--text-tertiary); padding: 6px 0; }
+
+.sfw-theme .fv-day-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sfw-theme .fv-note,
+.sfw-theme .fv-day-task {
+  display: flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  font-family: inherit;
-  text-align: center;
-}
-
-.sleek-btn.primary {
-  background-color: var(--primary-color);
-  color: #000000;
-}
-
-.sleek-btn.primary:hover {
-  background-color: var(--primary-hover);
-}
-
-.sleek-btn.outline {
-  background: transparent;
+  min-height: 48px;
+  padding: 4px 4px 4px 12px;
+  background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  color: #000000;
+  border-radius: 10px;
+}
+
+.sfw-theme .fv-note { border-left: 3px solid var(--success-color); }
+.sfw-theme .fv-note-birthday { border-left-color: var(--primary-color); }
+.sfw-theme .fv-note-deadline { border-left-color: var(--error-color); }
+
+.sfw-theme .fv-note-icon { flex: none; }
+
+.sfw-theme .fv-note-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sfw-theme .fv-note-title { font-size: 0.92rem; overflow-wrap: anywhere; }
+.sfw-theme .fv-note-time { font-size: 0.76rem; color: var(--text-tertiary); }
+
+.sfw-theme .fv-day-task-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0;
+  background: none;
+  text-align: left;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.sfw-theme .fv-day-task-title:hover { color: var(--primary-color); }
+.sfw-theme .fv-day-task.done .fv-day-task-title { text-decoration: line-through; color: var(--text-tertiary); }
+
+.sfw-theme .fv-day-task-time {
+  flex: none;
+  padding-right: 8px;
+  font-size: 0.8rem;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sfw-theme .fv-prio-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--prio-medium); }
+.sfw-theme .fv-prio-dot.prio-urgent { background: var(--prio-urgent); }
+.sfw-theme .fv-prio-dot.prio-high { background: var(--prio-high); }
+.sfw-theme .fv-prio-dot.prio-low { background: var(--prio-low); }
+
+.sfw-theme .fv-link-btn {
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0 4px;
+  background: none;
+  color: var(--primary-color);
+  font-size: 0.88rem;
   font-weight: 600;
 }
+.sfw-theme .fv-link-btn:hover { text-decoration: underline; }
 
-.sleek-btn.outline:hover {
-  background-color: var(--bg-tertiary);
+/* ---------- Tablet / phone ---------- */
+@media (max-width: 1100px) {
+  .sfw-theme .fv-day-grid { grid-template-columns: 1fr; gap: 16px; }
 }
 
-.sleek-btn:hover {
-  opacity: 0.9;
-}
+@media (max-width: 860px) {
+  .sfw-theme .fv-mobile-only { display: inline-flex; }
+  .sfw-theme .fv-desktop-only { display: none; }
 
-.sleek-btn:active {
-  transform: scale(0.98);
-}
-
-/* Settings Button in Sidebar */
-.settings-btn {
-  width: 100%;
-  padding: 12px 16px;
-  background-color: var(--bg-tertiary);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  margin-top: auto;
-}
-
-.settings-btn:hover {
-  background-color: var(--bg-hover);
-  border-color: var(--primary-color);
-}
-
-.checkbox-label input[type="checkbox"] {
-  accent-color: var(--primary-color);
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-}
-
-.delete-note-btn {
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 1.2rem;
-  cursor: pointer;
-  line-height: 1;
-  padding: 0 4px;
-  transition: color 0.2s;
-}
-.delete-note-btn:hover {
-  color: var(--error-color);
-}
-
-.delete-note-day-btn {
-  background: none;
-  border: none;
-  font-family: inherit; 
-  font-size: 1.2rem;
-  color: var(--text-tertiary); 
-  cursor: pointer;
-  padding: 0 4px;
-  line-height: 1;
-  transition: color 0.2s;
-}
-
-.delete-note-day-btn:hover {
-  color: var(--error-color);
-}
-
-
-/* --- Animations --- */
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-/* ⚡ FIX: transform: none ensures dropdowns position correctly */
-@keyframes slideUp {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-
-/* ===== MOBILE RESPONSIVE STYLES ===== */
-
-@media screen and (max-width: 768px) {
-  .todo-dashboard {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    min-height: 100vh;
-    min-height: 100dvh;
+  /* One scrolling column */
+  .sfw-theme .fv-dashboard {
+    display: block;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
   }
 
-  .dashboard-sidebar {
-    width: 100%;
-    max-width: none;
+  .sfw-theme .fv-sidebar {
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) 12px
+      calc(14px + env(safe-area-inset-left, 0px));
     border-right: none;
     border-bottom: 1px solid var(--border-color);
-    padding: 16px;
-    gap: 12px;
-    order: 2; /* Move sidebar below main content */
-  }
-
-  .dashboard-main {
-    width: 100%;
-    height: auto;
-    overflow: visible;
-    order: 1; /* Main content first */
-  }
-
-  .app-brand {
-    text-align: center;
-  }
-
-  .app-brand h1 {
-    font-size: 1.2rem;
-  }
-
-  .app-brand p {
-    font-size: 0.75rem;
-  }
-
-  /* Compact calendar for mobile */
-  .sleek-calendar {
-    padding: 8px;
-    font-size: 0.85rem;
-  }
-
-  .react-calendar__tile {
-    padding: 8px 4px !important;
-    font-size: 0.8rem;
-  }
-
-  .react-calendar__navigation button {
-    min-width: 36px;
-    font-size: 0.9rem;
-  }
-
-  /* Compact stats on mobile */
-  .task-stats {
-    padding: 12px;
-  }
-
-  /* Day overview adjustments */
-  .day-overview {
-    padding: 16px;
-    gap: 12px;
-  }
-
-  .day-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .day-header h2 {
-    font-size: 1.3rem;
-  }
-
-  .day-actions {
-    width: 100%;
-  }
-
-  .day-actions .sleek-btn {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .day-content-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  /* Tasks content */
-  .tasks-content {
-    padding: 0;
     overflow: visible;
   }
 
-  /* Modal adjustments for mobile */
-  .calendar-modal-content {
-    width: 95%;
-    max-width: none;
-    margin: 10px;
-    max-height: 90vh;
+  .sfw-theme .fv-main {
+    overflow: visible;
+    padding-left: env(safe-area-inset-left, 0px);
   }
 
-  .modal-body {
-    max-height: 60vh;
-  }
+  .sfw-theme .fv-brand h1 { font-size: 1.2rem; }
+  .sfw-theme .fv-brand p { font-size: 0.72rem; }
 
-  /* Settings button */
-  .settings-btn {
-    padding: 14px;
-    font-size: 1rem;
-    min-height: 48px;
-  }
-}
+  .sfw-theme .fv-cal-toggle { display: flex; }
+  .sfw-theme .fv-cal-body { display: none; margin-top: 8px; }
+  .sfw-theme .fv-cal-section.open .fv-cal-body { display: block; }
+  .sfw-theme .fv-calendar.react-calendar { max-width: 420px; margin: 0 auto; }
 
-/* Extra small screens (phones like Pixel) */
-@media screen and (max-width: 480px) {
-  .todo-dashboard {
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-
-  .dashboard-sidebar {
-    padding: 12px;
-    gap: 10px;
-  }
-
-  .day-overview {
-    padding: 12px;
-  }
-
-  .day-header h2 {
-    font-size: 1.1rem;
-  }
-
-  .note-card {
-    padding: 10px;
-    font-size: 0.9rem;
-  }
-
-  /* Ensure touch targets are large enough */
-  .sleek-btn,
-  .settings-btn,
-  button {
-    min-height: 44px;
-    padding: 12px 16px;
-  }
-
-  /* Form inputs */
-  .sleek-input,
-  .sleek-select {
-    padding: 14px 16px;
-    font-size: 16px; /* Prevents zoom on iOS */
-  }
+  .sfw-theme .fv-banner { margin: 12px 14px 0; }
+  .sfw-theme .fv-day { padding: 16px 14px; }
+  .sfw-theme .fv-day-header { margin-bottom: 12px; }
+  .sfw-theme .fv-day-header h2 { font-size: 1.3rem; }
+  .sfw-theme .fv-day-actions .fv-btn { padding: 0 12px; }
 }

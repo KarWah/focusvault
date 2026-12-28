@@ -1,45 +1,217 @@
+/* "Todo" (SFW) theme: graphite with crisp blue. */
 .sfw-theme {
-  /* Modern Dark Palette - Graphite with Crisp Blue */
-  --primary-color: #4dabf7;       /* Crisp Blue (Main Action) */
-  --primary-hover: #339af0;
+  --primary-color: #4dabf7;
+  --primary-hover: #74c0fc;
+  --primary-soft: rgba(77, 171, 247, 0.15);
   --secondary-color: #adb5bd;
   --accent-color: #4dabf7;
 
-  /* Backgrounds */
-  --bg-primary: #18191c;       /* Deepest background (App background) */
-  --bg-secondary: #212529;     /* Component background (Cards, Sidebar) */
-  --bg-tertiary: #343a40;      /* Input fields, Hover state */
-  --bg-hover: #495057;         /* Interaction hover */
+  --bg-primary: #18191c;
+  --bg-secondary: #212529;
+  --bg-tertiary: #2c3136;
+  --bg-hover: #3a4046;
 
-  /* Text colors */
-  --text-primary: #f8f9fa;     /* Bright White Text */
-  --text-secondary: #ced4da;   /* Subtitles, Descriptions */
-  --text-tertiary: #868e96;    /* Placeholders, Muted info */
+  --text-primary: #f8f9fa;
+  --text-secondary: #ced4da;
+  --text-tertiary: #8d959d;
 
-  /* Borders */
   --border-color: #343a40;
   --border-hover: #495057;
 
-  /* Status colors */
-  --success-color: #51cf66;    /* Adjusted Green */
+  --success-color: #51cf66;
   --warning-color: #ffd43b;
-  --error-color: #fa5252;      /* Adjusted Red */
-  --info-color: #4dabf7;       /* Same as primary for focus */
+  --error-color: #ff6b6b;
+  --info-color: #4dabf7;
 
-  /* Scrollbar (Uses global styles, but ensures variables are defined) */
+  --prio-urgent: #ff6b6b;
+  --prio-high: #ffa94d;
+  --prio-medium: #4dabf7;
+  --prio-low: #8d959d;
+
   --scrollbar-track: #18191c;
-  --scrollbar-thumb: #495057;
-  --scrollbar-thumb-hover: #868e96;
+  --scrollbar-thumb: #3a4046;
+  --scrollbar-thumb-hover: #6c757d;
 
-  /* Shadows (Subtle glow/elevation on dark background) */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.7);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.6);
 
+  color-scheme: dark;
   background-color: var(--bg-primary);
   color: var(--text-primary);
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+/* ---------- Shared controls ---------- */
+.sfw-theme .fv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sfw-theme .fv-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.sfw-theme .fv-input,
+.sfw-theme .fv-select,
+.sfw-theme .fv-textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.sfw-theme .fv-textarea {
+  resize: vertical;
+  min-height: 72px;
+  line-height: 1.4;
+}
+
+.sfw-theme .fv-input::placeholder,
+.sfw-theme .fv-textarea::placeholder {
+  color: var(--text-tertiary);
+}
+
+.sfw-theme .fv-input:focus,
+.sfw-theme .fv-select:focus,
+.sfw-theme .fv-textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.sfw-theme .fv-input:disabled,
+.sfw-theme .fv-select:disabled {
+  opacity: 0.5;
+}
+
+.sfw-theme .fv-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%23ced4da' d='M0 0h10L5 6z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+}
+
+.sfw-theme .fv-select option {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* Native date/time pickers: make the indicator visible on dark bg */
+.sfw-theme input[type='date']::-webkit-calendar-picker-indicator,
+.sfw-theme input[type='time']::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  cursor: pointer;
+}
+
+.sfw-theme .fv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.sfw-theme .fv-btn:disabled { opacity: 0.55; }
+.sfw-theme .fv-btn:active:not(:disabled) { transform: scale(0.98); }
+
+.sfw-theme .fv-btn-primary { background: var(--primary-color); color: #0b1a26; }
+.sfw-theme .fv-btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+.sfw-theme .fv-btn-secondary {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+.sfw-theme .fv-btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+
+.sfw-theme .fv-btn-ghost { background: transparent; color: var(--text-secondary); }
+.sfw-theme .fv-btn-ghost:hover:not(:disabled) { background: var(--bg-tertiary); color: var(--text-primary); }
+
+.sfw-theme .fv-btn-danger { background: transparent; border: 1px solid var(--error-color); color: var(--error-color); }
+.sfw-theme .fv-btn-danger:hover:not(:disabled) { background: rgba(255, 107, 107, 0.12); }
+
+.sfw-theme .fv-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.sfw-theme .fv-icon-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.sfw-theme .fv-icon-btn.danger:hover { color: var(--error-color); }
+
+.sfw-theme .fv-check {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--border-hover);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.sfw-theme .fv-check:hover { border-color: var(--primary-color); }
+.sfw-theme .fv-check:checked { background: var(--success-color); border-color: var(--success-color); }
+.sfw-theme .fv-check:checked::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -2px;
+  border: solid #0b1a10;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* Wraps a fv-check to give it a 40px touch target */
+.sfw-theme .fv-check-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: -9px -6px -9px -9px;
+  cursor: pointer;
+}
+
+.sfw-theme .fv-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+  cursor: pointer;
 }

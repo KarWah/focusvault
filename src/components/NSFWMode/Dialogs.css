@@ -1,0 +1,122 @@
+/* Toasts + confirm/prompt dialog for the vault */
+.vd-toasts {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 5000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .vd-toasts {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+
+.vd-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 12px;
+  background: var(--v-surface-solid, #24283b);
+  color: var(--v-text, #c0caf5);
+  border: 1px solid var(--v-border, rgba(255, 255, 255, 0.1));
+  border-left: 4px solid var(--v-primary, #7c3aed);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  font-size: 0.9rem;
+  animation: vd-in 0.18s ease-out;
+}
+
+.vd-toast-success { border-left-color: #10b981; }
+.vd-toast-error { border-left-color: #ef4444; }
+.vd-toast-body { flex: 1; min-width: 0; }
+.vd-toast-msg { line-height: 1.35; }
+
+.vd-toast-details {
+  margin: 6px 0 0 16px;
+  font-size: 0.8rem;
+  opacity: 0.8;
+  word-break: break-word;
+}
+
+.vd-toast-close {
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  font-size: 1.3rem;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.vd-toast-close:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+
+.vd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4500;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: vd-fade 0.15s ease-out;
+}
+
+.vd-dialog {
+  width: min(420px, 100%);
+  background: var(--v-surface-solid, #24283b);
+  color: var(--v-text, #c0caf5);
+  border: 1px solid var(--v-border, rgba(255, 255, 255, 0.1));
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  animation: vd-in 0.18s ease-out;
+}
+
+.vd-title { font-size: 1.1rem; margin-bottom: 8px; }
+.vd-message { font-size: 0.92rem; opacity: 0.85; line-height: 1.45; word-break: break-word; }
+
+.vd-field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 0.85rem; }
+.vd-field input {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--v-border, rgba(255, 255, 255, 0.15));
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font-size: 1rem;
+}
+.vd-field input:focus { border-color: var(--v-primary, #7c3aed); }
+
+.vd-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+.vd-btn {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.vd-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.vd-btn:disabled { opacity: 0.5; cursor: default; }
+.vd-btn-primary { background: var(--v-primary, #7c3aed); color: #fff; }
+.vd-btn-primary:hover { filter: brightness(1.1); background: var(--v-primary, #7c3aed); }
+.vd-btn-danger { background: #dc2626; color: #fff; }
+.vd-btn-danger:hover { background: #ef4444; }
+.vd-btn:focus-visible { outline: 2px solid var(--v-accent, #ec4899); outline-offset: 2px; }
+
+@keyframes vd-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes vd-fade { from { opacity: 0; } to { opacity: 1; } }
