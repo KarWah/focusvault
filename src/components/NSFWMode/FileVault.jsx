@@ -16,6 +16,7 @@ import ThemeCustomizer, { VIDEO_STICKER_WARN } from './ThemeCustomizer';
 import DraggableSticker from './DraggableSticker';
 import CustomFilePicker from './CustomFilePicker';
 import HiddenPinModal from './HiddenPinModal';
+import ChangePasswordModal from './ChangePasswordModal';
 import { ThemeBackground } from './ThemeMedia';
 import {
   ToastHost, DialogHost, toast, confirmDialog, promptDialog, isDialogOpen,
@@ -83,6 +84,7 @@ const FileVault = ({ onLock }) => {
   const [showPicker, setShowPicker] = useState(false);
   const [showImportMenu, setShowImportMenu] = useState(false);
   const [showTheme, setShowTheme] = useState(null); // null | initial tab
+  const [showPassword, setShowPassword] = useState(false);
   const [previewTheme, setPreviewTheme] = useState(null); // live draft from the customizer
   const [selectedSticker, setSelectedSticker] = useState(null);
   const [menu, setMenu] = useState(null); // { id, x, y } card menu
@@ -678,7 +680,7 @@ const FileVault = ({ onLock }) => {
   };
 
   // ---- vault-level keyboard (Ctrl+Shift+L is handled by App) ----
-  const overlayOpen = !!(viewerId || pinModal || showTheme || showPicker || showImportMenu || menu || viewSheet);
+  const overlayOpen = !!(viewerId || pinModal || showPassword || showTheme || showPicker || showImportMenu || menu || viewSheet);
   useEffect(() => {
     if (overlayOpen) return undefined;
     const onKey = (e) => {
@@ -855,6 +857,9 @@ const FileVault = ({ onLock }) => {
           </button>
           <button className="vlt-side-btn" onClick={() => setShowTheme('mood')} title="Theme">
             <Palette /><span>Theme</span>
+          </button>
+          <button className="vlt-side-btn" onClick={() => setShowPassword(true)} title="Change vault password">
+            <KeyRound /><span>Password</span>
           </button>
           <button className="vlt-side-btn lock" onClick={lock} title="Lock vault (Ctrl+Shift+L)">
             <Lock /><span>Lock</span><kbd>Ctrl ⇧ L</kbd>
@@ -1076,6 +1081,10 @@ const FileVault = ({ onLock }) => {
           onAction={runFileAction}
           onSessionExpired={sessionExpired}
         />
+      )}
+
+      {showPassword && (
+        <ChangePasswordModal onClose={() => setShowPassword(false)} onSessionExpired={sessionExpired} />
       )}
 
       {showTheme && (

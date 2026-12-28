@@ -1,0 +1,38 @@
+# FocusVault + Caddy (automatic HTTPS). Usage:
+#   echo "DOMAIN=vault.example.com" > .env     # a DNS A/AAAA record must point at this server
+#   docker compose up -d --build
+#   docker compose logs focusvault | grep "setup code"   # one-time code to create your account
+services:
+  focusvault:
+    build: .
+    restart: unless-stopped
+    environment:
+      FOCUSVAULT_ALLOWED_HOSTS: ${DOMAIN:?set DOMAIN in .env}
+      # Optional Google Calendar sync (see docs/GOOGLE_SETUP.md):
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - focusvault-data:/data
+    mem_limit: 450m
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [focusvault]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  focusvault-data:
+  caddy-data:
+  caddy-config:

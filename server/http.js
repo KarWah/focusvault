@@ -39,6 +39,7 @@ const compact = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v 
 
 // A request is "local" when it comes straight from this machine, not proxied by tailscale serve.
 function isLocal(req) {
+  if (require('./config').PUBLIC) return false;
   const ra = req.socket.remoteAddress || '';
   const loopback = ra === '127.0.0.1' || ra === '::1' || ra === '::ffff:127.0.0.1';
   return loopback && !req.headers['x-forwarded-for'] && !req.headers['tailscale-user-login'];

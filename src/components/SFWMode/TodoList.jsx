@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  Sun, CalendarDays, Inbox, CircleCheck, CalendarRange, Settings, Plus, ListChecks, RotateCw,
+  Sun, CalendarDays, Inbox, CircleCheck, CalendarRange, Settings, Plus, ListChecks, RotateCw, Trophy,
 } from 'lucide-react';
 import { api } from '../../api';
 import TaskViews, { viewTitle } from './TaskViews';
@@ -10,10 +10,15 @@ import CalendarModal from './CalendarModal';
 import NotificationSettings from './NotificationSettings';
 import MiniCalendar from './MiniCalendar';
 import DayAgenda from './DayAgenda';
+import ProgressView from './ProgressView';
+import { LevelBadge, Top3Picker } from './ProgressBits';
+import useGoogleEvents from './useGoogleEvents';
+import { googleOn, googleDates } from './googleUtils';
+import { expandEvents, eventsOn } from './recurrenceUtils';
 import Toast from '../common/Toast';
 import useLongPress from './useLongPress';
 import useMedia from './useMedia';
-import { toISODate, toHHMM, addDays, CATEGORIES, cap, byDue } from './taskUtils';
+import { toISODate, toHHMM, addDays, CATEGORIES, cap, byDue, dueLabel, parseISODate } from './taskUtils';
 import './TodoList.css';
 
 const POLL_MS = 60000;
@@ -23,6 +28,8 @@ const currentNow = () => {
   return { date: toISODate(d), time: toHHMM(d) };
 };
 
+const sameValue = (a, b) => a === b || (a && b && typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
 // Keep object identity for unchanged items so memoized rows don't re-render.
 function reconcile(prev, next) {
   if (!Array.isArray(next)) return prev;
@@ -30,7 +37,7 @@ function reconcile(prev, next) {
   let same = prev.length === next.length;
   const out = next.map((n, i) => {
     const p = byId.get(n.id);
-    if (p && Object.keys(n).every((k) => p[k] === n[k])) {
+    if (p && Object.keys(n).every((k) => sameValue(p[k], n[k]))) {
       if (prev[i] !== p) same = false;
       return p;
     }
@@ -41,6 +48,23 @@ function reconcile(prev, next) {
 }
 
 const replaceById = (list, item) => list.map((x) => (x.id === item.id ? item : x));
+// Completion responses are "Todo + extras"; keep only the Todo fields in state.
+const EXTRAS = ['xpGained', 'xpBreakdown', 'levelUp', 'rolledOver', 'completedOccurrence', 'undone', 'xpRemoved'];
+const stripExtras = (t) => {
+  const out = { ...t };
+  for (const k of EXTRAS) delete out[k];
+  return out;
+};
+// An event instance (recurring occurrence) -> the stored series.
+const seriesOf = (ev) => (ev.seriesDate ? (({ seriesDate, ...rest }) => ({ ...rest, date: seriesDate }))(ev) : ev);
+const VIEWS = ['today', 'upcoming', 'all', 'completed', 'calendar', 'settings', 'progress'];
+const browserTz = () => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return null; }
+};
+function nextLabel(date, today) {
+  const rel = dueLabel(date, today);
+  return /^(Today|Tomorrow)$/.test(rel) ? rel.toLowerCase() : `on ${rel}`;
+}
 const byTime = (a, b) => (a.notifyTime || '').localeCompare(b.notifyTime || '');
 
 const NAV = [
@@ -49,6 +73,7 @@ const NAV = [
   { id: 'all', label: 'All tasks', Icon: Inbox },
   { id: 'completed', label: 'Completed', Icon: CircleCheck },
 ];
+const PROGRESS_NAV = { id: 'progress', label: 'Progress', Icon: Trophy };
 const TABS = [
   { id: 'today', label: 'Today', Icon: Sun },
   { id: 'upcoming', label: 'Upcoming', Icon: CalendarDays },
@@ -75,6 +100,12 @@ const TodoList = ({ onVaultRequest }) => {
   const [noteForm, setNoteForm] = useState(null); // null | { event?, date }
   const [toast, setToast] = useState(null);
   const [scrolled, setScrolled] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [top3Open, setTop3Open] = useState(false);
+  const [review, setReview] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const openTaskId = useRef(null);
+  const tzSynced = useRef(false);
 
   const quickRef = useRef(null);
   const mainRef = useRef(null);
@@ -148,7 +179,10 @@ const TodoList = ({ onVaultRequest }) => {
   // ---------- data loading ----------
   const load = useCallback(async (quiet) => {
     try {
-      const [t, e] = await Promise.all([api.todos.list(), api.events.list()]);
+      const [t, e, p] = await Promise.all([
+        api.todos.list(), api.events.list(), api.progress.get().catch(() => null),
+      ]);
+      if (p) setProgress(p);
       const p = pendingDelete.current;
       const skip = (kind) => (x) => !(p && p.kind === kind && p.item.id === x.id);
       setTodos((prev) => reconcile(prev, (t || []).filter(skip('todo'))));
@@ -193,22 +227,57 @@ const TodoList = ({ onVaultRequest }) => {
     };
   }, [load]);
 
+  const refreshProgress = useCallback(() => {
+    api.progress.get().then(setProgress).catch(() => {});
+  }, []);
+
+  // Deep links from notifications: /?view=today&top3=1 | &review=1 | &task=<id>
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (![...params.keys()].length) return;
+    const v = params.get('view');
+    if (v && VIEWS.includes(v)) setView(v);
+    if (params.get('top3') === '1') setTop3Open(true);
+    if (params.get('review') === '1') setReview(true);
+    const task = Number(params.get('task'));
+    if (Number.isInteger(task) && task > 0) openTaskId.current = task;
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+  }, []);
+  useEffect(() => {
+    if (!openTaskId.current || !todos.length) return;
+    const t = todos.find((x) => x.id === openTaskId.current);
+    openTaskId.current = null;
+    if (t) setTaskForm({ todo: t });
+  }, [todos]);
+
+  // Keep the server's timezone (used for nudges, "today" and XP) in step with this device.
+  useEffect(() => {
+    if (!progress || tzSynced.current) return;
+    tzSynced.current = true;
+    const tz = browserTz();
+    if (tz && progress.settings.timezone !== tz) api.progress.saveSettings({ timezone: tz }).then(setProgress).catch(() => {});
+  }, [progress]);
+
+  const progressOn = !!(progress && progress.settings.enabled);
+  const celebrate = progressOn && progress.settings.celebrate;
+
   // ---------- todo actions ----------
   const saveTask = useCallback(async (data, id) => {
     // Throws to the form on failure.
     if (id) {
-      const updated = await api.todos.update(id, data);
+      const updated = stripExtras(await api.todos.update(id, data));
       setTodos((prev) => replaceById(prev, updated));
     } else {
-      const created = await api.todos.create(data);
+      const created = stripExtras(await api.todos.create(data));
       setTodos((prev) => [...prev, created]);
     }
-  }, []);
+    refreshProgress();
+  }, [refreshProgress]);
 
   const quickCreate = useCallback(
     async (data) => {
       try {
-        const created = await api.todos.create(data);
+        const created = stripExtras(await api.todos.create(data));
         setTodos((prev) => [...prev, created]);
       } catch (err) {
         showError("Couldn't add task", err);
@@ -218,20 +287,68 @@ const TodoList = ({ onVaultRequest }) => {
     [showError]
   );
 
+  const undoComplete = useCallback(
+    async (todo) => {
+      try {
+        const r = stripExtras(await api.todos.undoComplete(todo.id));
+        setTodos((prev) => replaceById(prev, r));
+        refreshProgress();
+      } catch (err) {
+        showError("Couldn't undo", err);
+      }
+    },
+    [refreshProgress, showError]
+  );
+
   const toggleTask = useCallback(
     async (todo) => {
       const completed = !todo.completed;
-      setTodos((prev) => prev.map((x) => (x.id === todo.id ? { ...x, completed } : x)));
+      // Recurring tasks don't complete; they move to the next date when the server answers.
+      if (!todo.recurrence || !completed) {
+        setTodos((prev) => prev.map((x) => (x.id === todo.id ? { ...x, completed } : x)));
+      }
       try {
-        const updated = await api.todos.update(todo.id, { completed });
+        const r = await api.todos.update(todo.id, { completed });
+        const updated = stripExtras(r);
         setTodos((prev) => replaceById(prev, updated));
+        if (completed) {
+          const xp = progressOn && r.xpGained > 0 ? `+${r.xpGained} XP` : null;
+          showToast({
+            message: r.rolledOver ? `Done. Next one ${nextLabel(updated.dueDate, now.date)}` : 'Task completed',
+            badge: xp,
+            level: celebrate && r.levelUp ? r.levelUp : null,
+            actionLabel: 'Undo',
+            onAction: () => undoComplete(updated),
+            duration: r.levelUp && celebrate ? 7000 : 5000,
+          });
+        }
+        refreshProgress();
       } catch (err) {
         setTodos((prev) => prev.map((x) => (x.id === todo.id ? { ...x, completed: todo.completed } : x)));
         showError("Couldn't update task", err);
       }
     },
-    [showError]
+    [showError, showToast, undoComplete, refreshProgress, progressOn, celebrate, now.date]
   );
+
+  const saveTop3 = useCallback(async (ids) => {
+    const today = await api.progress.setTop3(ids);
+    setProgress((p) => (p ? { ...p, today } : p));
+  }, []);
+
+  const moveUnfinished = useCallback(async () => {
+    setReviewBusy(true);
+    try {
+      const r = await api.todos.rescheduleOverdue('tomorrow');
+      await load(true);
+      setReview(false);
+      showToast({ message: r.count ? `Moved ${r.count} task${r.count === 1 ? '' : 's'} to tomorrow` : 'Nothing to move' });
+    } catch (err) {
+      showError("Couldn't move tasks", err);
+    } finally {
+      setReviewBusy(false);
+    }
+  }, [load, showToast, showError]);
 
   const deleteTask = useCallback((todo) => scheduleDelete('todo', todo, 'Task'), [scheduleDelete]);
   const editTask = useCallback((todo) => setTaskForm({ todo }), []);
@@ -240,8 +357,11 @@ const TodoList = ({ onVaultRequest }) => {
 
   // ---------- note actions ----------
   const addNote = useCallback((date) => setNoteForm({ date }), []);
-  const editNote = useCallback((ev) => setNoteForm({ event: ev, date: ev.date }), []);
-  const deleteNote = useCallback((ev) => scheduleDelete('event', ev, 'Note'), [scheduleDelete]);
+  const editNote = useCallback((ev) => {
+    const series = seriesOf(ev);
+    setNoteForm({ event: series, date: series.date });
+  }, []);
+  const deleteNote = useCallback((ev) => scheduleDelete('event', seriesOf(ev), 'Note'), [scheduleDelete]);
 
   const saveNote = useCallback(async (data, id) => {
     if (id) {
@@ -271,17 +391,41 @@ const TodoList = ({ onVaultRequest }) => {
         else c.upcoming += 1;
       }
     }
-    return { taskDates: td, eventDates: new Set(events.map((e) => e.date)), counts: c };
-  }, [todos, events, now.date]);
+    return { taskDates: td, counts: c };
+  }, [todos, now.date]);
+
+  // Google events around the selected month (and today).
+  const gRange = useMemo(() => {
+    const d = parseISODate(selectedDate);
+    const from = toISODate(new Date(d.getFullYear(), d.getMonth(), 1 - 7));
+    const to = toISODate(new Date(d.getFullYear(), d.getMonth() + 1, 7));
+    return { from: from < now.date ? from : now.date, to: to > now.date ? to : now.date };
+  }, [selectedDate, now.date]);
+  const googleEvents = useGoogleEvents(gRange.from, gRange.to);
+
+  // Calendar dots: notes (recurring ones expanded ~13 months around today) + Google events.
+  const eventDates = useMemo(() => {
+    const set = new Set();
+    for (const e of expandEvents(events, addDays(now.date, -400), addDays(now.date, 400))) set.add(e.date);
+    for (const g of googleEvents) for (const d of googleDates(g)) set.add(d);
+    return set;
+  }, [events, googleEvents, now.date]);
 
   const dayTasks = useMemo(
     () => todos.filter((t) => t.dueDate === selectedDate).sort((a, b) => a.completed - b.completed || byDue(a, b)),
     [todos, selectedDate]
   );
-  const dayEvents = useMemo(() => events.filter((e) => e.date === selectedDate).sort(byTime), [events, selectedDate]);
+  const dayEvents = useMemo(
+    () => eventsOn(events, selectedDate)
+      .map((e) => (e.date === selectedDate ? e : { ...e, date: selectedDate, seriesDate: e.date }))
+      .sort(byTime),
+    [events, selectedDate]
+  );
+  const dayGoogle = useMemo(() => googleOn(googleEvents, selectedDate), [googleEvents, selectedDate]);
+  const todayGoogle = useMemo(() => googleOn(googleEvents, now.date), [googleEvents, now.date]);
 
   // The calendar view only exists when there is no side panel.
-  const effView = isWide && view === 'calendar' ? 'today' : view;
+  const effView = (isWide && view === 'calendar') || (view === 'progress' && progress && !progressOn) ? 'today' : view;
 
   const go = useCallback((v) => {
     setView(v);
@@ -292,7 +436,7 @@ const TodoList = ({ onVaultRequest }) => {
 
   // Default due date for "+" (phone FAB / keyboard) depends on the view.
   const newTask = useCallback(() => {
-    if (!isPhone && quickRef.current && effView !== 'completed' && effView !== 'calendar' && effView !== 'settings') {
+    if (!isPhone && quickRef.current && !['completed', 'calendar', 'settings', 'progress'].includes(effView)) {
       quickRef.current.focus();
       return;
     }
@@ -309,13 +453,13 @@ const TodoList = ({ onVaultRequest }) => {
       if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (taskForm || noteForm || document.querySelector('[role="dialog"]')) return;
+      if (taskForm || noteForm || top3Open || document.querySelector('[role="dialog"]')) return;
       e.preventDefault();
       newTask();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [newTask, taskForm, noteForm]);
+  }, [newTask, taskForm, noteForm, top3Open]);
 
   const onMainScroll = useCallback((e) => {
     const s = e.currentTarget.scrollTop > 40;
@@ -331,6 +475,7 @@ const TodoList = ({ onVaultRequest }) => {
       now={now}
       events={dayEvents}
       tasks={panelHidesTasks ? [] : dayTasks}
+      googleEvents={dayGoogle}
       hiddenCount={panelHidesTasks ? dayTasks.filter((t) => !t.completed).length : 0}
       onToday={goToday}
       onAddNote={addNote}
@@ -351,7 +496,22 @@ const TodoList = ({ onVaultRequest }) => {
   );
 
   let content;
-  if (effView === 'settings') content = <NotificationSettings />;
+  const saveProgressSettings = useCallback(async (s) => {
+    const p = await api.progress.saveSettings(s);
+    setProgress(p);
+    return p;
+  }, []);
+  const openProgress = useCallback(() => go('progress'), [go]);
+
+  if (effView === 'settings') {
+    content = (
+      <NotificationSettings
+        progressSettings={progress ? progress.settings : null}
+        onSaveProgress={saveProgressSettings}
+        onOpenProgress={progressOn ? openProgress : null}
+      />
+    );
+  } else if (effView === 'progress') content = <ProgressView progress={progress} onSaveSettings={saveProgressSettings} />;
   else if (effView === 'calendar') {
     content = (
       <div className="fv-view fv-calendar-view">
@@ -381,6 +541,16 @@ const TodoList = ({ onVaultRequest }) => {
         onAddNote={addNote}
         onEditNote={editNote}
         onDeleteNote={deleteNote}
+        progress={progress}
+        googleToday={todayGoogle}
+        headerExtra={isPhone && effView === 'today' && progressOn ? (
+          <LevelBadge progress={progress} variant="chip" onClick={openProgress} />
+        ) : null}
+        onPickTop3={() => setTop3Open(true)}
+        review={review && effView === 'today'}
+        onReviewMove={moveUnfinished}
+        onReviewClose={() => setReview(false)}
+        reviewBusy={reviewBusy}
         {...taskHandlers}
       />
     );
@@ -417,6 +587,7 @@ const TodoList = ({ onVaultRequest }) => {
           <nav className="fv-nav" aria-label="Views">
             {NAV.map(navItem)}
             {!isWide && navItem({ id: 'calendar', label: 'Calendar', Icon: CalendarRange })}
+            {progressOn && navItem(PROGRESS_NAV)}
           </nav>
           <div className="fv-nav-group">
             <h2 className="fv-nav-heading">Categories</h2>
@@ -437,6 +608,7 @@ const TodoList = ({ onVaultRequest }) => {
             </nav>
           </div>
           <div className="fv-sidebar-foot">
+            {progressOn && <LevelBadge progress={progress} onClick={openProgress} active={effView === 'progress'} />}
             {navItem({ id: 'settings', label: 'Settings', Icon: Settings })}
           </div>
         </aside>
@@ -447,7 +619,7 @@ const TodoList = ({ onVaultRequest }) => {
           <div className="fv-appbar-lead">
             {brand}
             <span className="fv-appbar-title" aria-hidden={!scrolled}>
-              {effView === 'calendar' ? 'Calendar' : effView === 'settings' ? 'Settings' : viewTitle(effView)}
+              {effView === 'calendar' ? 'Calendar' : effView === 'settings' ? 'Settings' : effView === 'progress' ? 'Progress' : viewTitle(effView)}
             </span>
           </div>
           {effView === 'calendar' && selectedDate !== now.date && (
@@ -476,7 +648,7 @@ const TodoList = ({ onVaultRequest }) => {
         </aside>
       )}
 
-      {isPhone && effView !== 'settings' && (
+      {isPhone && effView !== 'settings' && effView !== 'progress' && (
         <button type="button" className="fv-fab" onClick={newTask} aria-label="New task">
           <Plus size={24} strokeWidth={2} aria-hidden="true" />
         </button>
@@ -485,7 +657,8 @@ const TodoList = ({ onVaultRequest }) => {
       {isPhone && (
         <nav className="fv-tabbar" aria-label="Views">
           {TABS.map(({ id, label, Icon }) => {
-            const active = effView === id || (id === 'all' && (effView === 'completed' || effView.startsWith('cat:')));
+            const active = effView === id || (id === 'all' && (effView === 'completed' || effView.startsWith('cat:')))
+              || (id === 'today' && effView === 'progress');
             return (
               <button
                 key={id}
@@ -520,6 +693,16 @@ const TodoList = ({ onVaultRequest }) => {
           onSave={saveNote}
           onDelete={deleteNote}
           onClose={() => setNoteForm(null)}
+        />
+      )}
+
+      {top3Open && (
+        <Top3Picker
+          todos={todos}
+          now={now}
+          initial={progress ? progress.today.top3 : []}
+          onSave={saveTop3}
+          onClose={() => setTop3Open(false)}
         />
       )}
 

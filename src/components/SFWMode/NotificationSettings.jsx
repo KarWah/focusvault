@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Smartphone, BellRing, Clock, Send, MessageCircle, ChevronRight, Info } from 'lucide-react';
+import {
+  Smartphone, BellRing, Clock, Send, MessageCircle, ChevronRight, Info, AlarmClock, Sunrise, MoonStar, BellOff,
+  Trophy, Sparkles,
+} from 'lucide-react';
 import { api } from '../../api';
 import { pushSupported, isPushEnabled, enablePush, disablePush } from '../../push';
 import Switch from './Switch';
+import GoogleCalendarSettings from './GoogleCalendarSettings';
 import './NotificationSettings.css';
 
 const REMINDER_OPTIONS = [
@@ -31,7 +35,35 @@ const Msg = ({ m }) =>
   ) : null;
 
 /** Settings page (notifications). Rendered in the main column / phone Settings tab. */
-const NotificationSettings = () => {
+const browserTz = () => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; }
+};
+
+const TimeInput = ({ value, onChange, disabled, label }) => (
+  <input
+    type="time"
+    className="fv-input fv-num fv-ns-time"
+    value={value || ''}
+    onChange={(e) => e.target.value && onChange(e.target.value)}
+    disabled={disabled}
+    aria-label={label}
+  />
+);
+
+const NotificationSettings = ({ progressSettings, onSaveProgress, onOpenProgress }) => {
+  const [progMsg, setProgMsg] = useState(null);
+  const [progBusy, setProgBusy] = useState(false);
+  const saveProgress = async (patch) => {
+    setProgBusy(true);
+    setProgMsg(null);
+    try {
+      await onSaveProgress(patch);
+    } catch (err) {
+      setProgMsg({ ok: false, text: err.message });
+    } finally {
+      setProgBusy(false);
+    }
+  };
   const [settings, setSettings] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -93,7 +125,17 @@ const NotificationSettings = () => {
   const save = async () => {
     const saved = await api.notifications.saveSettings({
       enabled: !!settings.enabled,
+      reminderEnabled: !!settings.reminderEnabled,
       reminderMinutes: Number(settings.reminderMinutes),
+      atDue: !!settings.atDue,
+      morningEnabled: !!settings.morningEnabled,
+      morningTime: settings.morningTime,
+      eveningEnabled: !!settings.eveningEnabled,
+      eveningTime: settings.eveningTime,
+      quietEnabled: !!settings.quietEnabled,
+      quietStart: settings.quietStart,
+      quietEnd: settings.quietEnd,
+      timezone: browserTz(),
       telegramBotToken: (settings.telegramBotToken || '').trim(),
       telegramChatId: String(settings.telegramChatId || '').trim(),
     });
@@ -139,6 +181,7 @@ const NotificationSettings = () => {
   };
 
   const reminderValue = settings ? Number(settings.reminderMinutes) : 15;
+  const on = !!(settings && settings.enabled);
   const knownReminder = REMINDER_OPTIONS.some(([v]) => v === reminderValue);
 
   return (
@@ -198,31 +241,43 @@ const NotificationSettings = () => {
               <div className="fv-group-row">
                 <span className="fv-group-icon"><BellRing {...ic} /></span>
                 <span className="fv-group-text">
-                  <span className="fv-group-label">Send reminders</span>
-                  <span className="fv-group-sub">For tasks with a due time and notes with a reminder</span>
+                  <span className="fv-group-label">Send notifications</span>
+                  <span className="fv-group-sub">Reminders and daily nudges from your FocusVault server</span>
                 </span>
-                <Switch checked={!!settings.enabled} onChange={(v) => change('enabled', v)} label="Send reminders" />
+                <Switch checked={!!settings.enabled} onChange={(v) => change('enabled', v)} label="Send notifications" />
               </div>
-              <label className={`fv-group-row${settings.enabled ? '' : ' disabled'}`}>
+              <div className={`fv-group-row${on ? '' : ' disabled'}`}>
+                <span className="fv-group-icon"><AlarmClock {...ic} /></span>
+                <span className="fv-group-text">
+                  <span className="fv-group-label">At due time</span>
+                  <span className="fv-group-sub">For tasks with a time, with Done and Snooze 1 h buttons</span>
+                </span>
+                <Switch checked={!!settings.atDue} onChange={(v) => change('atDue', v)} disabled={!on} label="Notify at due time" />
+              </div>
+              <div className={`fv-group-row${on ? '' : ' disabled'}`}>
                 <span className="fv-group-icon"><Clock {...ic} /></span>
                 <span className="fv-group-text">
-                  <span className="fv-group-label">Task reminder</span>
-                  <span className="fv-group-sub">How long before the due time</span>
+                  <span className="fv-group-label">Heads-up before</span>
+                  <span className="fv-group-sub">An extra reminder ahead of the due time</span>
                 </span>
-                <span className="fv-group-select">
-                  <select
-                    value={reminderValue}
-                    onChange={(e) => change('reminderMinutes', Number(e.target.value))}
-                    disabled={!settings.enabled}
-                  >
-                    {!knownReminder && <option value={reminderValue}>{reminderValue} minutes</option>}
-                    {REMINDER_OPTIONS.map(([v, label]) => (
-                      <option key={v} value={v}>{label}</option>
-                    ))}
-                  </select>
-                  <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </label>
+                {settings.reminderEnabled && (
+                  <span className="fv-group-select">
+                    <select
+                      value={reminderValue}
+                      onChange={(e) => change('reminderMinutes', Number(e.target.value))}
+                      disabled={!on}
+                      aria-label="How long before"
+                    >
+                      {!knownReminder && <option value={reminderValue}>{reminderValue} minutes</option>}
+                      {REMINDER_OPTIONS.map(([v, label]) => (
+                        <option key={v} value={v}>{label}</option>
+                      ))}
+                    </select>
+                    <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                )}
+                <Switch checked={!!settings.reminderEnabled} onChange={(v) => change('reminderEnabled', v)} disabled={!on} label="Heads-up before the due time" />
+              </div>
               <button type="button" className="fv-group-row action" onClick={handleTest} disabled={testing}>
                 <span className="fv-group-icon"><Send {...ic} /></span>
                 <span className="fv-group-text">
@@ -231,6 +286,103 @@ const NotificationSettings = () => {
               </button>
             </div>
             <Msg m={testMsg} />
+
+            {/* ---- Daily nudges ---- */}
+            <h3 className="fv-group-title">Daily nudges</h3>
+            <div className="fv-group">
+              <div className={`fv-group-row${on ? '' : ' disabled'}`}>
+                <span className="fv-group-icon"><Sunrise {...ic} /></span>
+                <span className="fv-group-text">
+                  <span className="fv-group-label">Morning plan</span>
+                  <span className="fv-group-sub">What&apos;s due today and overdue, and a prompt to pick your top 3</span>
+                </span>
+                {settings.morningEnabled && (
+                  <TimeInput value={settings.morningTime} onChange={(v) => change('morningTime', v)} disabled={!on} label="Morning plan time" />
+                )}
+                <Switch checked={!!settings.morningEnabled} onChange={(v) => change('morningEnabled', v)} disabled={!on} label="Morning plan" />
+              </div>
+              <div className={`fv-group-row${on ? '' : ' disabled'}`}>
+                <span className="fv-group-icon"><MoonStar {...ic} /></span>
+                <span className="fv-group-text">
+                  <span className="fv-group-label">Evening review</span>
+                  <span className="fv-group-sub">What you finished, and one tap to move the rest to tomorrow</span>
+                </span>
+                {settings.eveningEnabled && (
+                  <TimeInput value={settings.eveningTime} onChange={(v) => change('eveningTime', v)} disabled={!on} label="Evening review time" />
+                )}
+                <Switch checked={!!settings.eveningEnabled} onChange={(v) => change('eveningEnabled', v)} disabled={!on} label="Evening review" />
+              </div>
+              <div className={`fv-group-row${on ? '' : ' disabled'}`}>
+                <span className="fv-group-icon"><BellOff {...ic} /></span>
+                <span className="fv-group-text">
+                  <span className="fv-group-label">Quiet hours</span>
+                  <span className="fv-group-sub">Nothing is sent; due reminders wait until quiet hours end</span>
+                </span>
+                <Switch checked={!!settings.quietEnabled} onChange={(v) => change('quietEnabled', v)} disabled={!on} label="Quiet hours" />
+              </div>
+              {settings.quietEnabled && (
+                <div className={`fv-group-row fv-ns-sub${on ? '' : ' disabled'}`}>
+                  <span className="fv-group-text">
+                    <span className="fv-group-sub">From</span>
+                  </span>
+                  <TimeInput value={settings.quietStart} onChange={(v) => change('quietStart', v)} disabled={!on} label="Quiet hours start" />
+                  <span className="fv-group-sub">to</span>
+                  <TimeInput value={settings.quietEnd} onChange={(v) => change('quietEnd', v)} disabled={!on} label="Quiet hours end" />
+                </div>
+              )}
+            </div>
+            <p className="fv-ns-foot">Times use this device&apos;s time zone ({browserTz() || settings.timezone}).</p>
+
+            {/* ---- Progress ---- */}
+            {progressSettings && (
+              <>
+                <h3 className="fv-group-title">Progress</h3>
+                <div className="fv-group">
+                  <div className="fv-group-row">
+                    <span className="fv-group-icon"><Trophy {...ic} /></span>
+                    <span className="fv-group-text">
+                      <span className="fv-group-label">XP and levels</span>
+                      <span className="fv-group-sub">Earn XP for planning and finishing, a weekly goal and today&apos;s top 3</span>
+                    </span>
+                    <Switch
+                      checked={!!progressSettings.enabled}
+                      onChange={(v) => saveProgress({ enabled: v })}
+                      disabled={progBusy}
+                      label="XP and levels"
+                    />
+                  </div>
+                  {progressSettings.enabled && (
+                    <div className="fv-group-row">
+                      <span className="fv-group-icon"><Sparkles {...ic} /></span>
+                      <span className="fv-group-text">
+                        <span className="fv-group-label">Celebrate level-ups</span>
+                        <span className="fv-group-sub">A brief highlight when you reach a new level</span>
+                      </span>
+                      <Switch
+                        checked={!!progressSettings.celebrate}
+                        onChange={(v) => saveProgress({ celebrate: v })}
+                        disabled={progBusy}
+                        label="Celebrate level-ups"
+                      />
+                    </div>
+                  )}
+                  {progressSettings.enabled && onOpenProgress && (
+                    <button type="button" className="fv-group-row action" onClick={onOpenProgress}>
+                      <span className="fv-group-icon"><Trophy {...ic} /></span>
+                      <span className="fv-group-text">
+                        <span className="fv-group-label accent">View progress</span>
+                      </span>
+                      <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="fv-row-caret" />
+                    </button>
+                  )}
+                </div>
+                <Msg m={progMsg} />
+              </>
+            )}
+
+            {/* ---- Integrations ---- */}
+            <h3 className="fv-group-title">Integrations</h3>
+            <GoogleCalendarSettings />
 
             {/* ---- Telegram ---- */}
             <h3 className="fv-group-title">Fallback</h3>

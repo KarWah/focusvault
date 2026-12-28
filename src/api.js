@@ -26,6 +26,8 @@ async function request(method, path, body) {
   const isJson = (res.headers.get('content-type') || '').includes('application/json');
   const data = isJson ? await res.json() : null;
   if (!res.ok) {
+    // Public mode: the app session expired or is missing -> App shows the login screen.
+    if (res.status === 401 && data?.code === 'app_login') window.dispatchEvent(new Event('fv:app-login'));
     throw new ApiError(res.status, data?.error || `Request failed (${res.status})`, data?.retryAfter);
   }
   return data;
@@ -41,11 +43,28 @@ const q = (path) => encodeURIComponent(path);
 export const api = {
   client: () => get('/client'),
 
+  auth: {
+    status: () => get('/auth/status'),
+    setup: (setupCode, username, password) => post('/auth/setup', { setupCode, username, password }),
+    login: (username, password) => post('/auth/login', { username, password }),
+    logout: () => post('/auth/logout'),
+  },
+
   todos: {
     list: () => get('/todos'),
     create: (todo) => post('/todos', todo),
     update: (id, changes) => patch(`/todos/${id}`, changes),
     remove: (id) => del(`/todos/${id}`),
+    complete: (id) => post(`/todos/${id}/complete`),
+    undoComplete: (id) => post(`/todos/${id}/undo-complete`),
+    snooze: (id, minutes = 60) => post(`/todos/${id}/snooze`, { minutes }),
+    rescheduleOverdue: (to = 'tomorrow') => post('/todos/reschedule-overdue', { to }),
+  },
+
+  progress: {
+    get: () => get('/progress'),
+    saveSettings: (s) => put('/progress/settings', s),
+    setTop3: (ids) => put('/progress/top3', { ids }),
   },
 
   events: {
@@ -64,11 +83,23 @@ export const api = {
     unsubscribe: (endpoint) => post('/push/unsubscribe', { endpoint }),
   },
 
+  google: {
+    status: () => get('/google/status'),
+    saveConfig: (c) => put('/google/config', c),              // { clientId?, clientSecret? }
+    saveSettings: (s) => put('/google/settings', s),          // { syncTasks?, syncNotes?, visibleCalendars?, calendarId?, accessMode? }
+    calendars: (refresh = false) => get(`/google/calendars${refresh ? '?refresh=1' : ''}`),
+    connect: () => post('/google/connect'),                   // -> { url } (open it; Google redirects back)
+    disconnect: () => post('/google/disconnect'),
+    sync: () => post('/google/sync'),
+    events: (from, to) => get(`/google/events?from=${from}&to=${to}`),
+  },
+
   vault: {
     status: () => get('/vault/status'),
     setup: (password) => post('/vault/setup', { password }),
     unlock: (password) => post('/vault/unlock', { password }),
     lock: () => post('/vault/lock'),
+    changePassword: (current, next) => post('/vault/password', { current, next }),
     setPin: (pin) => post('/vault/pin', { pin }),
     verifyPin: (pin) => post('/vault/pin/verify', { pin }),
     lockPrivate: () => post('/vault/pin/lock'),

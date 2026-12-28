@@ -6,7 +6,9 @@ import TaskItem from './TaskItem';
 import QuickAdd from './QuickAdd';
 import ChipSelect from './ChipSelect';
 import TaskStats from './TaskStats';
-import { NoteRow } from './DayAgenda';
+import { NoteRow, GoogleRow } from './DayAgenda';
+import { FocusCard, ReviewBanner } from './ProgressBits';
+import { eventsOn, nextAfter } from './recurrenceUtils';
 import {
   PRIORITIES, CATEGORIES, cap, isOverdue, addDays, dueLabel, dayHeadFmt, longDateFmt, parseISODate, toISODate,
   SORTS, byDue, byCompletedDesc,
@@ -59,7 +61,9 @@ const Collapsible = ({ label, count, children }) => {
 const TaskViews = ({
   view, todos, events, now, loading, isPhone, isWide, quickRef,
   onToggle, onEdit, onDelete, onCreate, onDetails, onAddTask, onAddNote, onEditNote, onDeleteNote,
+  progress, googleToday = [], headerExtra, onPickTop3, review, onReviewMove, onReviewClose, reviewBusy,
 }) => {
+  const focusIds = progress && progress.settings.enabled ? progress.today.top3 : null;
   const [query, setQuery] = useState('');
   const [priority, setPriority] = useState('all');
   const [category, setCategory] = useState('all');
@@ -77,6 +81,7 @@ const TaskViews = ({
           todayStr={now.date}
           contextDate={opts.contextDate}
           showCompletedDate={opts.completedDate}
+          focus={!opts.noFocus && !!focusIds && focusIds.includes(t.id)}
           onToggle={onToggle}
           onEdit={onEdit}
           onDelete={onDelete}
@@ -91,17 +96,19 @@ const TaskViews = ({
       const overdue = [];
       const today = [];
       const doneToday = [];
+      const pinned = new Set(focusIds || []);
       for (const t of todos) {
         if (t.completed) {
           if (localDay(t.completedAt) === now.date) doneToday.push(t);
-        } else if (t.dueDate && t.dueDate < now.date) overdue.push(t);
+        } else if (pinned.has(t.id)) continue; // shown in the focus card
+        else if (t.dueDate && t.dueDate < now.date) overdue.push(t);
         else if (t.dueDate === now.date) today.push(t);
       }
       overdue.sort(byDue);
       today.sort(byDue);
       doneToday.sort(byCompletedDesc);
-      const notes = events
-        .filter((e) => e.date === now.date)
+      const notes = eventsOn(events, now.date)
+        .map((e) => (e.date === now.date ? e : { ...e, date: now.date, seriesDate: e.date }))
         .sort((a, b) => (a.notifyTime || '').localeCompare(b.notifyTime || ''));
       return { overdue, today, doneToday, notes };
     }
@@ -112,7 +119,15 @@ const TaskViews = ({
         return groups.get(d);
       };
       for (const t of todos) if (!t.completed && t.dueDate && t.dueDate > now.date) get(t.dueDate).tasks.push(t);
-      for (const e of events) if (e.date > now.date) get(e.date).notes.push(e);
+      for (const e of events) {
+        if (!e.recurrence) {
+          if (e.date > now.date) get(e.date).notes.push(e);
+          continue;
+        }
+        // Recurring notes: only the next occurrence, so a weekly note doesn't flood the list.
+        const next = nextAfter(e.recurrence, e.date, now.date);
+        if (next) get(next).notes.push(next === e.date ? e : { ...e, date: next, seriesDate: e.date });
+      }
       const out = [...groups.values()].sort((a, b) => a.date.localeCompare(b.date));
       for (const g of out) {
         g.tasks.sort(byDue);
@@ -138,7 +153,7 @@ const TaskViews = ({
     active.sort(SORTS[sort]);
     done.sort(sort === 'due' ? byCompletedDesc : SORTS[sort]);
     return { active, done };
-  }, [view, todos, events, now, query, priority, effCategory, sort]);
+  }, [view, todos, events, now, query, priority, effCategory, sort, focusIds]);
 
   const filtering = !!query.trim() || priority !== 'all' || (!catView && category !== 'all');
   const clearFilters = () => {
@@ -191,12 +206,27 @@ const TaskViews = ({
     );
   } else if (view === 'today') {
     const { overdue, today, doneToday, notes } = data;
-    const showNotes = !isWide && notes.length > 0;
+    const gToday = isWide ? [] : googleToday;
+    const showNotes = !isWide && (notes.length > 0 || gToday.length > 0);
+    const leftToday = todos.filter((t) => !t.completed && t.dueDate && t.dueDate <= now.date).length;
     body = (
       <>
+        {review && (
+          <ReviewBanner
+            doneToday={progress ? progress.today.done : doneToday.length}
+            left={leftToday}
+            onMove={onReviewMove}
+            onClose={onReviewClose}
+            busy={reviewBusy}
+          />
+        )}
+        {focusIds && (
+          <FocusCard todos={todos} progress={progress} now={now} onPick={onPickTop3} onToggle={onToggle} onEdit={onEdit} />
+        )}
         {showNotes && (
-          <Section title="Notes & events" count={notes.length}>
+          <Section title="Notes & events" count={notes.length + gToday.length}>
             <ul className="fv-notes">
+              {gToday.map((ev) => <GoogleRow key={`g-${ev.id}`} ev={ev} />)}
               {notes.map((ev) => <NoteRow key={ev.id} ev={ev} onEdit={onEditNote} onDelete={onDeleteNote} />)}
             </ul>
           </Section>
@@ -211,7 +241,7 @@ const TaskViews = ({
             {today.length > 0 ? list(today, { contextDate: now.date }) : <p className="fv-muted-line">Nothing else due today.</p>}
           </Section>
         ) : (
-          <Empty icon={Sun} text="Nothing due today." />
+          <Empty icon={Sun} text={focusIds && focusIds.length ? 'Nothing else due today.' : 'Nothing due today.'} />
         )}
         {doneToday.length > 0 && (
           <Collapsible label="Completed today" count={doneToday.length}>
@@ -310,6 +340,7 @@ const TaskViews = ({
           <h1 className="fv-view-title">{title}</h1>
           {subtitle && <p className="fv-view-sub fv-num">{subtitle}</p>}
         </div>
+        {headerExtra}
       </header>
       {view === 'today' && !isWide && !firstLoad && <TaskStats todos={todos} now={now} compact />}
       {showQuick && (

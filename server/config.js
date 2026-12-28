@@ -6,7 +6,13 @@ const DATA_DIR = process.env.FOCUSVAULT_DATA_DIR
 
 module.exports = {
   PORT: Number(process.env.PORT) || 3000,
-  HOST: process.env.FOCUSVAULT_HOST || '127.0.0.1',
+  // Public mode: hosted on the internet. Everything requires an app login (see appauth.js).
+  PUBLIC: process.env.FOCUSVAULT_PUBLIC === '1',
+  HOST: process.env.FOCUSVAULT_HOST || (process.env.FOCUSVAULT_PUBLIC === '1' ? '0.0.0.0' : '127.0.0.1'),
+  // Express "trust proxy" value: 'loopback' (tailscale serve), or e.g. 'uniquelocal' behind a
+  // reverse proxy container, or a hop count. https detection and client IPs depend on it.
+  TRUST_PROXY: process.env.FOCUSVAULT_TRUST_PROXY || 'loopback',
+  APP_SESSION_DAYS: 30,
   DATA_DIR,
   DB_PATH: path.join(DATA_DIR, 'vault.sqlite'),
   BLOB_DIR: path.join(DATA_DIR, 'vault_blobs'),

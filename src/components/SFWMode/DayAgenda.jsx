@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
-import { Plus, Bell, Trash2, CalendarCheck } from 'lucide-react';
+import { Plus, Bell, Trash2, CalendarCheck, Repeat, ExternalLink } from 'lucide-react';
+import { googleTime } from './googleUtils';
 import TaskItem from './TaskItem';
 import { eventType, isOverdue, longDateFmt, parseISODate } from './taskUtils';
 
@@ -12,6 +13,7 @@ export const NoteRow = memo(({ ev, onEdit, onDelete }) => {
           <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
         </span>
         <span className="fv-note-title">{ev.title}</span>
+        {ev.recurrence && <Repeat size={12} strokeWidth={2} className="fv-note-repeat" aria-label="Repeats" />}
         {(ev.notify || ev.notifyTime) && (
           <span className="fv-note-time fv-num">
             {ev.notify && <Bell size={12} strokeWidth={2} aria-label="Reminder on" />}
@@ -31,14 +33,31 @@ export const NoteRow = memo(({ ev, onEdit, onDelete }) => {
   );
 });
 
+/** Read-only event from a connected Google calendar; opens it in Google Calendar. */
+export const GoogleRow = memo(({ ev }) => {
+  const time = googleTime(ev);
+  return (
+    <li className="fv-note fv-gevent">
+      <a className="fv-note-body" href={ev.htmlLink || undefined} target="_blank" rel="noopener noreferrer" title={ev.calendarName || 'Google Calendar'}>
+        <span className="fv-note-icon" aria-hidden="true">
+          <span className="fv-gevent-dot" style={ev.color ? { background: ev.color } : undefined} />
+        </span>
+        <span className="fv-note-title">{ev.title || '(no title)'}</span>
+        <span className="fv-note-time fv-num">{time || 'All day'}</span>
+        {ev.htmlLink && <ExternalLink size={12} strokeWidth={2} className="fv-gevent-link" aria-label="Open in Google Calendar" />}
+      </a>
+    </li>
+  );
+});
+
 /** Notes + tasks for one selected day (desktop side panel, phone calendar tab). */
 const DayAgenda = ({
-  date, now, events, tasks, hiddenCount = 0,
+  date, now, events, tasks, googleEvents = [], hiddenCount = 0,
   onToday, onAddNote, onEditNote, onDeleteNote, onAddTask,
   onToggle, onEdit, onDelete,
 }) => {
   const isToday = date === now.date;
-  const empty = events.length === 0 && tasks.length === 0 && !hiddenCount;
+  const empty = events.length === 0 && tasks.length === 0 && googleEvents.length === 0 && !hiddenCount;
   return (
     <section className="fv-agenda" aria-labelledby="fv-agenda-title">
       <header className="fv-agenda-head">
@@ -58,8 +77,9 @@ const DayAgenda = ({
         </div>
       ) : (
         <>
-          {events.length > 0 && (
+          {(events.length > 0 || googleEvents.length > 0) && (
             <ul className="fv-notes">
+              {googleEvents.map((ev) => <GoogleRow key={`g-${ev.id}`} ev={ev} />)}
               {events.map((ev) => (
                 <NoteRow key={ev.id} ev={ev} onEdit={onEditNote} onDelete={onDeleteNote} />
               ))}
