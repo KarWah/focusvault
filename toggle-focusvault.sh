@@ -4,8 +4,9 @@
 set -u
 
 REPO_DIR="${FOCUSVAULT_DIR:-__REPO_DIR__}"
-# When run from the repo itself, use the script's own directory.
-if [ "$REPO_DIR" = "__REPO_DIR__" ]; then
+# When run from the repo itself (placeholder not filled in by install-service.sh), use the
+# script's own directory. The placeholder is split here so the installer's sed leaves it alone.
+if [ "$REPO_DIR" = "__REPO""_DIR__" ]; then
     REPO_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 fi
 
