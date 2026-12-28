@@ -116,7 +116,8 @@ app.get(/^\/(?!api\/).*/, (req, res) => {
   const index = path.join(config.DIST_DIR, 'index.html');
   if (!fs.existsSync(index)) return res.status(503).type('text').send('UI not built yet. Run: npm run build');
   res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(index);
+  // root option: the dotfile check then ignores hidden folders in DIST_DIR itself (e.g. ~/.local/share).
+  res.sendFile('index.html', { root: config.DIST_DIR });
 });
 
 // ---------- errors ----------
