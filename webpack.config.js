@@ -121,7 +121,7 @@ module.exports = (env = {}, argv = {}) => {
 
     optimization: {
       minimize: isProd,
-      splitChunks: isProd ? { chunks: 'all', cacheGroups: { vendor: { test: /[\\/]node_modules[\\/]/, name: 'vendor', chunks: 'all' } } } : false,
+      splitChunks: isProd ? { chunks: 'all', cacheGroups: { vendor: { test: /[\\/]node_modules[\\/]/, name: 'vendor', chunks: 'initial' } } } : false,
     },
 
     performance: { hints: false },

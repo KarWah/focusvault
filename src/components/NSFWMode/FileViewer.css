@@ -230,8 +230,7 @@
 }
 @keyframes vv-spin { to { transform: rotate(360deg); } }
 
-.vv-btn,
-.vv-pdf-open {
+.vv-btn {
   display: inline-flex;
   align-items: center;
   height: 40px;
@@ -271,9 +270,6 @@
 .vv-audio audio { width: 100%; }
 
 /* pdf / text */
-.vv-pdf-wrap { position: relative; width: min(1000px, 100%); height: 100%; }
-.vv-pdf { width: 100%; height: 100%; border: 0; border-radius: 10px; background: #fff; }
-.vv-pdf-open { position: absolute; right: 14px; bottom: 14px; }
 .vv-text-wrap {
   width: min(900px, 100%);
   height: 100%;
@@ -330,8 +326,65 @@
   }
   .vv-dock-btn svg { width: 21px; height: 21px; }
   .vv-dock-sep { display: none; }
-  .vv-text-wrap, .vv-pdf { border-radius: 0; }
+  .vv-text-wrap { border-radius: 0; }
 }
 @media (hover: none) {
   .vv-dock-btn:hover { background: transparent; box-shadow: none; }
 }
+
+/* ---- PDF reader (PdfViewer.jsx) ---- */
+.vv-pdf-wrap { position: relative; width: 100%; height: 100%; }
+.vv-pdf-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 84px;
+}
+.vv-pdf-page-box {
+  flex: none;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+.vv-pdf-page-box canvas { display: block; }
+.vv-pdf-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 999px;
+  background: rgba(14, 8, 12, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.vv-pdf-page { margin-right: 8px; opacity: 0.85; white-space: nowrap; }
+.vv-pdf-bar button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.vv-pdf-bar button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.vv-pdf-bar button:disabled { opacity: 0.35; cursor: default; }
+.vv-pdf-bar svg { width: 18px; height: 18px; }
+.vv-no-chrome .vv-pdf-bar { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
