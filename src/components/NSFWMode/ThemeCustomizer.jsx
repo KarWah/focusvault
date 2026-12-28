@@ -1,15 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { DEFAULT_THEME, imageFileToDataUrl } from './vaultUtils';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  X, Palette, Wallpaper, Sticker, Check, ChevronDown, Flame, Trash2, Plus, TriangleAlert,
+  RotateCcw, Film,
+} from 'lucide-react';
+import api from '../../api';
+import {
+  DEFAULT_COLORS, DEFAULT_BG, PRESETS, isVideoMime,
+} from './vaultUtils';
+import { ThemeBackground } from './ThemeMedia';
+import MediaPicker from './MediaPicker';
 import { confirmDialog, toast } from './Dialogs';
 import './ThemeCustomizer.css';
 
 const COLOR_FIELDS = [
-  { key: 'primary', label: 'Primary', description: 'Buttons, highlights' },
-  { key: 'secondary', label: 'Secondary', description: 'Secondary accents' },
-  { key: 'accent', label: 'Accent', description: 'Badges, focus rings' },
-  { key: 'background', label: 'Background', description: 'Main background' },
-  { key: 'surface', label: 'Surface', description: 'Cards, panels' },
-  { key: 'text', label: 'Text', description: 'Primary text' },
+  { key: 'primary', label: 'Primary', description: 'Buttons, glow' },
+  { key: 'secondary', label: 'Secondary', description: 'Gradients' },
+  { key: 'accent', label: 'Accent', description: 'Highlights, focus' },
+  { key: 'background', label: 'Background', description: 'Deepest layer' },
+  { key: 'surface', label: 'Surface', description: 'Panels, cards' },
+  { key: 'text', label: 'Text', description: 'Main text' },
 ];
 
 const POSITIONS = [
@@ -18,61 +27,78 @@ const POSITIONS = [
   'bottom left', 'bottom center', 'bottom right',
 ];
 
+export const VIDEO_STICKER_WARN = 4;
 const HEX = /^#[0-9a-f]{6}$/i;
+const same = (a, b) => (a || '').toLowerCase() === (b || '').toLowerCase();
 
 /**
- * Props: theme, stickers, stickersVisible, onSave(theme) -> Promise, onClose,
- *        onStickerAdd(dataUrl) -> Promise, onStickerDelete(id), onStickersClear()
+ * Side drawer (desktop) / bottom sheet (phone). Colours + background are drafts, previewed
+ * live on the vault through onPreview(draft) and stored on Save. Sticker changes apply at once.
+ * Props: theme, stickers, isLocal, hiddenUnlocked, stickersVisible, initialTab,
+ *        onPreview(draft|null), onSave({colors, background}) -> Promise<bool>, onClose(),
+ *        onStickersAdd(files) -> Promise, onStickerUpdate(id, changes), onStickerDelete(id),
+ *        onStickersClear(), onSessionExpired()
  */
 const ThemeCustomizer = ({
-  theme, stickers, stickersVisible, onSave, onClose, onStickerAdd, onStickerDelete, onStickersClear,
+  theme, stickers, isLocal, hiddenUnlocked, stickersVisible, initialTab = 'mood',
+  onPreview, onSave, onClose, onStickersAdd, onStickerUpdate, onStickerDelete, onStickersClear, onSessionExpired,
 }) => {
-  const [tab, setTab] = useState('colors');
-  const [colors, setColors] = useState({ ...DEFAULT_THEME.colors, ...theme.colors });
-  const [backgroundImage, setBackgroundImage] = useState(theme.backgroundImage || null);
-  const [backgroundSize, setBackgroundSize] = useState(theme.backgroundSize || 'cover');
-  const [backgroundPosition, setBackgroundPosition] = useState(theme.backgroundPosition || 'center center');
-  const [busy, setBusy] = useState('');
-  const bgInput = useRef(null);
-  const stickerInput = useRef(null);
+  const [tab, setTab] = useState(initialTab);
+  const [colors, setColors] = useState({ ...DEFAULT_COLORS, ...theme.colors });
+  const [background, setBackground] = useState(theme.background || null);
+  const [dropLegacy, setDropLegacy] = useState(false);
+  const [fineTune, setFineTune] = useState(false);
+  const [picker, setPicker] = useState(null); // 'background' | 'sticker'
+  const [saving, setSaving] = useState(false);
+
+  const legacyImage = !background && !dropLegacy ? theme.backgroundImage : null;
+  const validColors = COLOR_FIELDS.every((f) => HEX.test(colors[f.key]));
+  const dirty = useMemo(
+    () => COLOR_FIELDS.some((f) => !same(colors[f.key], theme.colors?.[f.key]))
+      || JSON.stringify(background || null) !== JSON.stringify(theme.background || null)
+      || dropLegacy,
+    [colors, background, dropLegacy, theme],
+  );
+
+  // live preview on the vault
+  useEffect(() => {
+    onPreview({
+      colors: validColors ? colors : theme.colors,
+      background,
+      backgroundImage: legacyImage,
+    });
+  }, [colors, background, legacyImage, validColors, theme.colors, onPreview]);
+  useEffect(() => () => onPreview(null), [onPreview]);
 
   useEffect(() => {
     const onKey = (e) => {
+      if (picker) return;
       if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, picker]);
 
   const setColor = (key, value) => setColors((prev) => ({ ...prev, [key]: value }));
+  const applyPreset = (p) => setColors((prev) => ({ ...prev, primary: p.primary, secondary: p.secondary, accent: p.accent }));
+  const activePreset = PRESETS.find((p) => same(p.primary, colors.primary) && same(p.secondary, colors.secondary) && same(p.accent, colors.accent));
 
-  const pickBackground = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const setBg = (changes) => setBackground((b) => (b ? { ...b, ...changes } : b));
+
+  const pickBackground = async ([file]) => {
     if (!file) return;
-    setBusy('Processing image…');
-    try {
-      setBackgroundImage(await imageFileToDataUrl(file, 1920, { keepGifBytes: 2 * 1024 * 1024 }));
-    } catch (err) {
-      toast(`Could not use that image: ${err.message}`, { type: 'error' });
-    }
-    setBusy('');
+    setBackground((b) => {
+      const fit = b?.fit === 'tile' && isVideoMime(file.mimeType) ? 'cover' : (b?.fit || DEFAULT_BG.fit);
+      return { ...DEFAULT_BG, ...(b || {}), fit, fileId: file.id, mimeType: file.mimeType };
+    });
+    setPicker(null);
+    setTab('background');
   };
 
-  const pickStickers = async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    if (!files.length) return;
-    setBusy('Adding sticker…');
-    for (const file of files) {
-      try {
-        const data = await imageFileToDataUrl(file, 512, { alpha: true });
-        await onStickerAdd(data);
-      } catch (err) {
-        toast(`${file.name}: ${err.message}`, { type: 'error' });
-      }
-    }
-    setBusy('');
+  const addStickers = async (files) => {
+    await onStickersAdd(files);
+    setPicker(null);
+    setTab('stickers');
   };
 
   const clearStickers = async () => {
@@ -84,179 +110,278 @@ const ThemeCustomizer = ({
   const save = async () => {
     const bad = COLOR_FIELDS.find((f) => !HEX.test(colors[f.key]));
     if (bad) {
-      setTab('colors');
-      toast(`${bad.label} color must look like #a1b2c3`, { type: 'error' });
+      setTab('mood');
+      setFineTune(true);
+      toast(`${bad.label} colour must look like #a1b2c3`, { type: 'error' });
       return;
     }
-    setBusy('Saving…');
-    const ok = await onSave({ colors, backgroundImage, backgroundSize, backgroundPosition });
-    setBusy('');
+    setSaving(true);
+    const ok = await onSave({ colors, background });
+    setSaving(false);
     if (ok !== false) onClose();
   };
 
   const reset = () => {
-    setColors(DEFAULT_THEME.colors);
-    setBackgroundImage(null);
-    setBackgroundSize('cover');
-    setBackgroundPosition('center center');
+    setColors(DEFAULT_COLORS);
+    setBackground(null);
+    setDropLegacy(true);
   };
 
-  // Live preview of the colors inside the modal itself.
-  const previewVars = {
-    '--tc-primary': HEX.test(colors.primary) ? colors.primary : undefined,
-    '--tc-surface': HEX.test(colors.surface) ? colors.surface : undefined,
-    '--tc-bg': HEX.test(colors.background) ? colors.background : undefined,
-    '--tc-text': HEX.test(colors.text) ? colors.text : undefined,
-    '--tc-accent': HEX.test(colors.accent) ? colors.accent : undefined,
-  };
+  const videoStickers = stickers.filter((s) => isVideoMime(s.mimeType)).length;
+  const bgIsVideo = background && isVideoMime(background.mimeType);
+
+  const TABS = [
+    { key: 'mood', label: 'Mood', Icon: Palette },
+    { key: 'background', label: 'Background', Icon: Wallpaper },
+    { key: 'stickers', label: 'Stickers', Icon: Sticker, count: stickers.length },
+  ];
 
   return (
-    <div className="tc-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="tc-modal" role="dialog" aria-modal="true" aria-label="Customize vault" style={previewVars}>
-        <header className="tc-header">
-          <h2>Customize vault</h2>
-          <button onClick={onClose} className="tc-close" aria-label="Close">×</button>
+    <>
+      <div className="tc-scrim" onPointerDown={onClose} />
+      <aside className="tc-drawer" role="dialog" aria-modal="true" aria-label="Customize vault">
+        <span className="tc-grabber" aria-hidden="true" />
+        <header className="tc-head">
+          <div>
+            <span className="tc-kicker">Make it yours</span>
+            <h2>Atmosphere</h2>
+          </div>
+          <button className="tc-x" onClick={onClose} aria-label="Close"><X /></button>
         </header>
 
-        <div className="tc-tabs" role="tablist">
-          {['colors', 'background', 'stickers'].map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              className={tab === t ? 'active' : ''}
-              onClick={() => setTab(t)}
-            >
-              {t[0].toUpperCase() + t.slice(1)}
+        <nav className="tc-tabs" role="tablist">
+          {TABS.map(({ key, label, Icon, count }) => (
+            <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>
+              <Icon /><span>{label}</span>{count > 0 && <em>{count}</em>}
             </button>
           ))}
-        </div>
+        </nav>
 
-        <div className="tc-content">
-          {tab === 'colors' && (
-            <div className="tc-colors">
-              {COLOR_FIELDS.map((f) => (
-                <div key={f.key} className="tc-color-row">
-                  <div className="tc-color-info">
-                    <label htmlFor={`tc-${f.key}`}>{f.label}</label>
-                    <span>{f.description}</span>
-                  </div>
-                  <input
-                    type="color"
-                    value={HEX.test(colors[f.key]) ? colors[f.key] : '#000000'}
-                    onChange={(e) => setColor(f.key, e.target.value)}
-                    className="tc-swatch"
-                    aria-label={`${f.label} color`}
-                  />
-                  <input
-                    id={`tc-${f.key}`}
-                    type="text"
-                    value={colors[f.key]}
-                    onChange={(e) => setColor(f.key, e.target.value.trim())}
-                    className={`tc-hex${HEX.test(colors[f.key]) ? '' : ' invalid'}`}
-                    maxLength={7}
-                    spellCheck={false}
-                  />
-                </div>
-              ))}
-              <div className="tc-preview">
-                <div className="tc-preview-card">
-                  <span className="tc-preview-title">Preview</span>
-                  <span className="tc-preview-chip">Badge</span>
-                  <button type="button" className="tc-preview-btn">Button</button>
-                </div>
+        <div className="tc-body">
+          {tab === 'mood' && (
+            <section className="tc-section">
+              <h3 className="tc-h">Accent mood</h3>
+              <div className="tc-presets">
+                {PRESETS.map((p) => (
+                  <button
+                    key={p.key}
+                    className={`tc-preset${activePreset?.key === p.key ? ' active' : ''}`}
+                    onClick={() => applyPreset(p)}
+                    aria-pressed={activePreset?.key === p.key}
+                  >
+                    <span
+                      className="tc-preset-orb"
+                      style={{ background: `radial-gradient(circle at 32% 28%, ${p.accent}, ${p.primary} 45%, ${p.secondary} 100%)`, '--orb': p.primary }}
+                    >
+                      {activePreset?.key === p.key && <Check strokeWidth={3} />}
+                    </span>
+                    <span className="tc-preset-label">{p.label}</span>
+                  </button>
+                ))}
               </div>
-            </div>
+
+              <div className="tc-sample" aria-hidden="true">
+                <span className="tc-sample-title">Velvet hour</span>
+                <span className="tc-sample-chip">Private</span>
+                <span className="tc-sample-btn"><Flame /> Import</span>
+              </div>
+
+              <button className={`tc-disclosure${fineTune ? ' open' : ''}`} onClick={() => setFineTune((v) => !v)} aria-expanded={fineTune}>
+                <span>Fine-tune colours</span><ChevronDown />
+              </button>
+              {fineTune && (
+                <div className="tc-colors">
+                  {COLOR_FIELDS.map((f) => (
+                    <div key={f.key} className="tc-color-row">
+                      <label className="tc-swatch" style={{ background: HEX.test(colors[f.key]) ? colors[f.key] : '#000' }}>
+                        <input
+                          type="color"
+                          value={HEX.test(colors[f.key]) ? colors[f.key] : '#000000'}
+                          onChange={(e) => setColor(f.key, e.target.value)}
+                          aria-label={`${f.label} colour`}
+                        />
+                      </label>
+                      <div className="tc-color-info">
+                        <label htmlFor={`tc-${f.key}`}>{f.label}</label>
+                        <span>{f.description}</span>
+                      </div>
+                      <input
+                        id={`tc-${f.key}`}
+                        type="text"
+                        value={colors[f.key]}
+                        onChange={(e) => setColor(f.key, e.target.value.trim())}
+                        className={`tc-hex${HEX.test(colors[f.key]) ? '' : ' invalid'}`}
+                        maxLength={7}
+                        spellCheck={false}
+                        autoComplete="off"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
 
           {tab === 'background' && (
-            <div className="tc-bg">
-              <div
-                className="tc-bg-preview"
-                style={{
-                  backgroundImage: backgroundImage ? `url(${backgroundImage})` : 'none',
-                  backgroundSize,
-                  backgroundPosition,
-                }}
-              >
-                {!backgroundImage && <span>No background image</span>}
+            <section className="tc-section">
+              <div className="tc-preview">
+                {background || legacyImage ? (
+                  <ThemeBackground
+                    className="tc-preview-layer"
+                    background={background}
+                    legacyImage={legacyImage}
+                    legacySize={theme.backgroundSize}
+                    legacyPosition={theme.backgroundPosition}
+                  />
+                ) : (
+                  <div className="tc-preview-empty"><Wallpaper /><span>No background — just velvet dark</span></div>
+                )}
+                {bgIsVideo && <span className="tc-preview-tag"><Film /> Video</span>}
               </div>
 
               <div className="tc-row">
-                <button className="tc-btn" onClick={() => bgInput.current?.click()} disabled={!!busy}>
-                  {backgroundImage ? 'Change image' : 'Choose image'}
+                <button className="tc-btn primary" onClick={() => setPicker('background')}>
+                  <Wallpaper />{background || legacyImage ? 'Change' : 'Choose from vault'}
                 </button>
-                {backgroundImage && (
-                  <button className="tc-btn danger" onClick={() => setBackgroundImage(null)}>Remove</button>
+                {(background || legacyImage) && (
+                  <button className="tc-btn" onClick={() => { setBackground(null); setDropLegacy(true); }}>
+                    <Trash2 />Remove
+                  </button>
                 )}
               </div>
 
-              {backgroundImage && (
+              {background && (
                 <>
-                  <div className="tc-option">
-                    <span className="tc-label">Size</span>
+                  <div className="tc-field">
+                    <span className="tc-h">Fit</span>
                     <div className="tc-seg">
-                      {[['cover', 'Cover'], ['contain', 'Contain'], ['auto', 'Original']].map(([v, l]) => (
-                        <button key={v} className={backgroundSize === v ? 'active' : ''} onClick={() => setBackgroundSize(v)}>{l}</button>
+                      {[['cover', 'Fill'], ['contain', 'Fit'], ['tile', 'Tile']].map(([v, l]) => (
+                        <button
+                          key={v}
+                          className={(background.fit || 'cover') === v ? 'active' : ''}
+                          onClick={() => setBg({ fit: v })}
+                          disabled={v === 'tile' && bgIsVideo}
+                          title={v === 'tile' && bgIsVideo ? 'Videos cannot be tiled' : undefined}
+                        >{l}</button>
                       ))}
                     </div>
                   </div>
-                  <div className="tc-option">
-                    <span className="tc-label">Position</span>
+
+                  <div className="tc-field tc-field-pos">
+                    <span className="tc-h">Focus point</span>
                     <div className="tc-pos-grid">
                       {POSITIONS.map((pos) => (
                         <button
                           key={pos}
-                          className={backgroundPosition === pos ? 'active' : ''}
-                          onClick={() => setBackgroundPosition(pos)}
+                          className={(background.position || 'center center') === pos ? 'active' : ''}
+                          onClick={() => setBg({ position: pos })}
                           title={pos}
                           aria-label={pos}
                         ><span /></button>
                       ))}
                     </div>
                   </div>
+
+                  <label className="tc-slider">
+                    <span className="tc-h">Shade <em>{Math.round((background.dim ?? DEFAULT_BG.dim) * 100)}%</em></span>
+                    <input
+                      type="range" min="0" max="0.9" step="0.05"
+                      value={background.dim ?? DEFAULT_BG.dim}
+                      onChange={(e) => setBg({ dim: Number(e.target.value) })}
+                    />
+                  </label>
+                  <label className="tc-slider">
+                    <span className="tc-h">Soft focus <em>{background.blur ?? 0}px</em></span>
+                    <input
+                      type="range" min="0" max="20" step="1"
+                      value={background.blur ?? 0}
+                      onChange={(e) => setBg({ blur: Number(e.target.value) })}
+                    />
+                  </label>
+                  {bgIsVideo && (background.blur ?? 0) > 0 && (
+                    <p className="tc-note">Blurring a video background costs extra CPU on slower devices.</p>
+                  )}
                 </>
               )}
-              <p className="tc-tip">Images are downscaled to 1920 px. Dark images read best.</p>
-            </div>
+              <p className="tc-tip">Photos, GIFs and videos all work. Videos play muted and pause while you view files.</p>
+            </section>
           )}
 
           {tab === 'stickers' && (
-            <div className="tc-stickers">
-              <div className="tc-sticker-grid">
-                {stickers.map((s) => (
-                  <div key={s.id} className="tc-sticker">
-                    <img src={s.imageData} alt="" />
-                    <button onClick={() => onStickerDelete(s.id)} aria-label="Remove sticker">×</button>
-                  </div>
-                ))}
-                <button className="tc-sticker-add" onClick={() => stickerInput.current?.click()} disabled={!!busy}>
-                  <span>+</span>Add
-                </button>
-              </div>
-              {stickers.length > 0 && (
-                <button className="tc-btn danger tc-clear" onClick={clearStickers}>Remove all stickers</button>
+            <section className="tc-section">
+              <button className="tc-btn primary tc-wide" onClick={() => setPicker('sticker')}>
+                <Plus />Add stickers from vault
+              </button>
+
+              {videoStickers > VIDEO_STICKER_WARN && (
+                <p className="tc-warn"><TriangleAlert />{videoStickers} video stickers are playing at once. More than {VIDEO_STICKER_WARN} can make the vault slow on phones and older PCs.</p>
+              )}
+
+              {stickers.length === 0 ? (
+                <div className="tc-empty">
+                  <Sticker />
+                  <p>No stickers yet. Pick images, GIFs or videos from your vault and arrange them anywhere.</p>
+                </div>
+              ) : (
+                <ul className="tc-stickers">
+                  {stickers.map((s) => (
+                    <li key={s.id} className="tc-sticker">
+                      <span className="tc-sticker-thumb">
+                        {s.fileId
+                          ? <img src={api.vault.thumbUrl(s.fileId)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
+                          : s.imageData && <img src={s.imageData} alt="" />}
+                        {isVideoMime(s.mimeType) && <Film className="tc-sticker-kind" />}
+                      </span>
+                      <label className="tc-sticker-op">
+                        <span>Opacity</span>
+                        <input
+                          key={s.opacity ?? 1}
+                          type="range" min="0.1" max="1" step="0.05"
+                          defaultValue={s.opacity ?? 1}
+                          onPointerUp={(e) => onStickerUpdate(s.id, { opacity: Number(e.currentTarget.value) })}
+                          onKeyUp={(e) => onStickerUpdate(s.id, { opacity: Number(e.currentTarget.value) })}
+                          aria-label="Sticker opacity"
+                        />
+                      </label>
+                      <button className="tc-icon" onClick={() => onStickerUpdate(s.id, { rotation: 0 })} title="Straighten" aria-label="Straighten"><RotateCcw /></button>
+                      <button className="tc-icon danger" onClick={() => onStickerDelete(s.id)} title="Remove" aria-label="Remove sticker"><Trash2 /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {stickers.length > 1 && (
+                <button className="tc-link danger" onClick={clearStickers}>Remove all stickers</button>
               )}
               <p className="tc-tip">
-                Drag stickers anywhere on the vault; pull the round handle to resize. Tap a sticker on a
-                touchscreen to show its controls.
-                {!stickersVisible && ' Stickers are hidden on narrow screens.'}
+                {stickersVisible
+                  ? 'Click a sticker on the vault to move it, drag the corner to resize, the top handle to rotate.'
+                  : 'Stickers are arranged on a larger screen and stay hidden on phones so they never cover your files.'}
               </p>
-            </div>
+            </section>
           )}
         </div>
 
-        <footer className="tc-footer">
-          <button onClick={reset} className="tc-btn ghost">Reset</button>
-          <span className="tc-busy">{busy}</span>
+        <footer className="tc-foot">
+          <button onClick={reset} className="tc-link" title="Back to the default look">Reset</button>
+          <span className="tc-spacer" />
           <button onClick={onClose} className="tc-btn">Cancel</button>
-          <button onClick={save} className="tc-btn primary" disabled={!!busy}>Save</button>
+          <button onClick={save} className="tc-btn primary" disabled={saving || !dirty}>{saving ? 'Saving…' : 'Save'}</button>
         </footer>
+      </aside>
 
-        <input ref={bgInput} type="file" accept="image/*" hidden onChange={pickBackground} />
-        <input ref={stickerInput} type="file" accept="image/*" multiple hidden onChange={pickStickers} />
-      </div>
-    </div>
+      {picker && (
+        <MediaPicker
+          title={picker === 'background' ? 'Choose a background' : 'Add stickers'}
+          multiple={picker === 'sticker'}
+          isLocal={isLocal}
+          hiddenUnlocked={hiddenUnlocked}
+          onPick={picker === 'background' ? pickBackground : addStickers}
+          onClose={() => setPicker(null)}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
+    </>
   );
 };
 

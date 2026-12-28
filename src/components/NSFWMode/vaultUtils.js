@@ -1,13 +1,14 @@
 // Shared helpers for the vault UI (no React here).
 
+// Icons for these live in icons.js (lucide components), keyed by `key`.
 export const CATEGORIES = [
-  { key: 'all', label: 'All', icon: '🗂️' },
-  { key: 'images', label: 'Images', icon: '🖼️' },
-  { key: 'gifs', label: 'GIFs', icon: '👾' },
-  { key: 'videos', label: 'Videos', icon: '🎬' },
-  { key: 'audio', label: 'Audio', icon: '🎵' },
-  { key: 'docs', label: 'Docs', icon: '📝' },
-  { key: 'other', label: 'Other', icon: '📦' },
+  { key: 'all', label: 'Everything' },
+  { key: 'images', label: 'Photos' },
+  { key: 'gifs', label: 'GIFs' },
+  { key: 'videos', label: 'Videos' },
+  { key: 'audio', label: 'Audio' },
+  { key: 'docs', label: 'Documents' },
+  { key: 'other', label: 'Other' },
 ];
 
 export const SORTS = [
@@ -60,8 +61,12 @@ export function categoryOf(file) {
   return 'other';
 }
 
-const KIND_ICON = { image: '🖼️', gif: '👾', video: '🎬', audio: '🎵', pdf: '📕', text: '📄', other: '📦' };
-export const iconOf = (file) => KIND_ICON[kindOf(file)] || '📦';
+// Image/GIF/video files can be used as theme stickers / background.
+export const isThemeMedia = (file) => {
+  const k = kindOf(file);
+  return k === 'image' || k === 'gif' || k === 'video';
+};
+export const isVideoMime = (mime) => (mime || '').toLowerCase().startsWith('video/');
 
 export function typeLabel(file) {
   const ext = extOf(file.name);
@@ -92,71 +97,56 @@ export function sortFiles(list, sortBy) {
   }
 }
 
-export const DEFAULT_THEME = {
-  colors: {
-    primary: '#7c3aed',
-    secondary: '#4f46e5',
-    accent: '#ec4899',
-    background: '#1a1b26',
-    surface: '#24283b',
-    text: '#c0caf5',
-  },
-  backgroundImage: null,
-  backgroundSize: 'cover',
-  backgroundPosition: 'center center',
+// Boudoir palette. `colors` keys are what the server stores.
+export const DEFAULT_COLORS = {
+  primary: '#e11d48',
+  secondary: '#9f1239',
+  accent: '#f472b6',
+  background: '#0a0609',
+  surface: '#160b12',
+  text: '#f5e6ec',
 };
 
-// Downscale an image File to a compact data URL so the persisted theme stays small.
-// GIFs under `keepGifBytes` are kept as-is (to preserve animation).
-export async function imageFileToDataUrl(file, maxDim, { keepGifBytes = 1.5 * 1024 * 1024, alpha = false } = {}) {
-  if (file.type === 'image/gif' && file.size <= keepGifBytes) {
-    return readAsDataUrl(file);
-  }
-  let source;
-  let w;
-  let h;
-  if (typeof createImageBitmap === 'function') {
-    source = await createImageBitmap(file);
-    w = source.width;
-    h = source.height;
-  } else {
-    const url = URL.createObjectURL(file);
-    try {
-      source = await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('Not a readable image'));
-        img.src = url;
-      });
-      w = source.naturalWidth;
-      h = source.naturalHeight;
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  }
-  const scale = Math.min(1, maxDim / Math.max(w, h));
-  const cw = Math.max(1, Math.round(w * scale));
-  const ch = Math.max(1, Math.round(h * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = cw;
-  canvas.height = ch;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(source, 0, 0, cw, ch);
-  if (source.close) source.close();
-  let out = canvas.toDataURL('image/webp', 0.85);
-  if (!out.startsWith('data:image/webp')) {
-    out = alpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.85);
-  }
-  canvas.width = 0;
-  canvas.height = 0;
-  return out;
+// The server (and older versions of this UI) defaulted to this palette; treat it as "never customised".
+const LEGACY_DEFAULT = ['#7c3aed', '#4f46e5', '#ec4899', '#1a1b26', '#24283b', '#c0caf5'];
+export function normalizeColors(colors) {
+  const c = { ...DEFAULT_COLORS, ...(colors || {}) };
+  const vals = ['primary', 'secondary', 'accent', 'background', 'surface', 'text'].map((k) => (c[k] || '').toLowerCase());
+  if (vals.every((v, i) => v === LEGACY_DEFAULT[i])) return { ...DEFAULT_COLORS };
+  return c;
 }
 
-function readAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result);
-    r.onerror = () => reject(r.error || new Error('Read failed'));
-    r.readAsDataURL(file);
+// Curated accent moods (primary / secondary / accent). Background etc. stay as they are.
+export const PRESETS = [
+  { key: 'crimson', label: 'Crimson', primary: '#e11d48', secondary: '#9f1239', accent: '#f472b6' },
+  { key: 'rouge', label: 'Rouge', primary: '#be123c', secondary: '#9f1239', accent: '#fb7185' },
+  { key: 'magenta', label: 'Magenta', primary: '#db2777', secondary: '#c026d3', accent: '#f0abfc' },
+  { key: 'velvet', label: 'Velvet', primary: '#a21caf', secondary: '#7e22ce', accent: '#e879f9' },
+  { key: 'rosegold', label: 'Rose gold', primary: '#d9777f', secondary: '#b45f5f', accent: '#e8b4a0' },
+  { key: 'ember', label: 'Ember', primary: '#ea580c', secondary: '#dc2626', accent: '#fdba74' },
+  { key: 'noir', label: 'Noir', primary: '#9f8a96', secondary: '#6b5563', accent: '#e8d5df' },
+];
+
+export const DEFAULT_BG = { fit: 'cover', position: 'center center', dim: 0.35, blur: 0 };
+
+export const DEFAULT_THEME = {
+  colors: DEFAULT_COLORS,
+  background: null,
+  backgroundImage: null,
+};
+
+// Natural aspect ratio (h / w) of a file, from its thumbnail. Resolves 1 if unknown.
+export function aspectOf(file) {
+  return new Promise((resolve) => {
+    if (!file?.hasThumb) { resolve(1); return; }
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      const r = img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1;
+      img.src = '';
+      resolve(Math.max(0.2, Math.min(5, r || 1)));
+    };
+    img.onerror = () => resolve(1);
+    img.src = `/api/vault/files/${file.id}/thumb`;
   });
 }

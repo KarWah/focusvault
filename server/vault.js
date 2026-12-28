@@ -3,13 +3,14 @@ const crypto = require('crypto');
 const fsp = require('fs/promises');
 const path = require('path');
 const store = require('./blobstore');
-const { files } = require('./db');
+const { files, stickers, getSetting, setSetting } = require('./db');
+const { UPLOAD_DIR } = require('./config');
 const { mimeFromName, makeThumbnail } = require('./media');
 
 const cleanName = (name) => String(name || 'file').replace(/[\u0000-\u001f/\\]/g, '_').slice(0, 255) || 'file';
 
 // Encrypt a plaintext file that is already on disk. The source is not modified.
-async function importFromPath(key, srcPath, originalName) {
+async function importFromPath(key, srcPath, originalName, { asset = false } = {}) {
   const st = await fsp.stat(srcPath);
   if (!st.isFile()) throw new Error('Not a regular file');
   const id = crypto.randomUUID();
@@ -27,7 +28,22 @@ async function importFromPath(key, srcPath, originalName) {
   } catch (e) {
     console.warn(`thumbnail failed for ${name}: ${e.message}`);
   }
-  return files.create({ id, name, mimeType, size: st.size, createdAt: new Date().toISOString(), thumbMime });
+  return files.create({ id, name, mimeType, size: st.size, createdAt: new Date().toISOString(), thumbMime, asset });
+}
+
+// Same, from bytes in memory (only used for small legacy theme images).
+async function importFromBuffer(key, buf, name, opts) {
+  const tmp = path.join(UPLOAD_DIR, crypto.randomUUID());
+  await fsp.writeFile(tmp, buf, { mode: 0o600 });
+  try { return await importFromPath(key, tmp, name, opts); } finally { await fsp.rm(tmp, { force: true }); }
+}
+
+// Files currently used by the theme (background + stickers).
+function themeFileIds() {
+  const ids = new Set(stickers.fileIds());
+  const bg = getSetting('vaultTheme', {})?.background;
+  if (bg?.fileId) ids.add(bg.fileId);
+  return ids;
 }
 
 async function removeFile(id) {
@@ -39,6 +55,9 @@ async function removeFile(id) {
     try { await store.remove(JSON.parse(row.storagePath).path); } catch { /* legacy path missing */ }
   }
   files.remove(id);
+  stickers.removeByFile(id);
+  const theme = getSetting('vaultTheme', null);
+  if (theme?.background?.fileId === id) setSetting('vaultTheme', { ...theme, background: null });
   return true;
 }
 
@@ -89,8 +108,36 @@ function migrateAllInBackground(getKey) {
       try { await migrateThumb(key, id); } catch (e) { console.error(`thumb migration failed for ${id}: ${e.message}`); }
     }
     if (done) console.log(`migrated ${done} file(s) to chunked encryption`);
+    const key = getKey();
+    if (key) await migrateLegacyTheme(key).catch((e) => console.error(`theme migration failed: ${e.message}`));
   })().finally(() => { migrating = null; });
   return migrating;
 }
 
-module.exports = { importFromPath, removeFile, ensureV2, migrateAllInBackground, cleanName };
+// Old themes stored the background and stickers as data URLs in the DB. Move them into the
+// vault as theme assets so everything is referenced by fileId (and encrypted at rest).
+function decodeDataUrl(u) {
+  const m = /^data:(image\/(png|jpeg|webp|gif));base64,(.*)$/s.exec(u || '');
+  return m ? { mime: m[1], ext: m[2] === 'jpeg' ? 'jpg' : m[2], buf: Buffer.from(m[3], 'base64') } : null;
+}
+async function migrateLegacyTheme(key) {
+  const theme = getSetting('vaultTheme', null);
+  if (theme?.backgroundImage && !theme.background) {
+    const d = decodeDataUrl(theme.backgroundImage);
+    let background = null;
+    if (d) {
+      const meta = await importFromBuffer(key, d.buf, `background.${d.ext}`, { asset: true });
+      const fit = theme.backgroundSize === 'contain' ? 'contain' : 'cover';
+      background = { fileId: meta.id, mimeType: meta.mimeType, fit, position: theme.backgroundPosition || 'center center', dim: 0, blur: 0 };
+    }
+    setSetting('vaultTheme', { ...theme, background, backgroundImage: null });
+  }
+  for (const st of stickers.legacy()) {
+    const d = decodeDataUrl(st.imageData);
+    if (!d) continue;
+    const meta = await importFromBuffer(key, d.buf, `sticker.${d.ext}`, { asset: true });
+    stickers.setFile(st.id, meta.id, meta.mimeType);
+  }
+}
+
+module.exports = { importFromPath, removeFile, ensureV2, migrateAllInBackground, cleanName, themeFileIds };

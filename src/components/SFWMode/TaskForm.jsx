@@ -1,29 +1,33 @@
 import React, { useState } from 'react';
+import { CalendarDays, Clock, Flag, Tag, Trash2, X } from 'lucide-react';
 import Modal from '../common/Modal';
-import { PRIORITIES, CATEGORIES, cap } from './taskUtils';
+import { PRIORITIES, CATEGORIES, cap, addDays } from './taskUtils';
 import './TaskForm.css';
 
+const ic = { size: 16, strokeWidth: 1.75, 'aria-hidden': true };
+
 /** Create/edit a task. onSave(data, id?) returns a promise; errors are shown inline. */
-const TaskForm = ({ todo, defaultDueDate = '', onSave, onClose }) => {
+const TaskForm = ({ todo, initial = {}, today, onSave, onDelete, onClose }) => {
   const editing = !!todo;
   const [form, setForm] = useState(() => ({
-    title: todo ? todo.title : '',
-    description: (todo && todo.description) || '',
-    priority: todo ? todo.priority : 'medium',
-    category: (todo && todo.category) || 'personal',
-    dueDate: todo ? todo.dueDate || '' : defaultDueDate,
-    dueTime: (todo && todo.dueTime) || '',
+    title: todo ? todo.title : initial.title || '',
+    description: (todo ? todo.description : initial.description) || '',
+    priority: todo ? todo.priority : initial.priority || 'medium',
+    category: (todo ? todo.category : initial.category) || 'personal',
+    dueDate: (todo ? todo.dueDate : initial.dueDate) || '',
+    dueTime: (todo ? todo.dueTime : initial.dueTime) || '',
   }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const patch = (p) => setForm((f) => ({ ...f, ...p }));
+  const set = (key) => (e) => patch({ [key]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const title = form.title.trim();
     if (!title) {
-      setError('Please enter a title.');
+      setError('Give the task a title.');
       return;
     }
     setSaving(true);
@@ -47,9 +51,27 @@ const TaskForm = ({ todo, defaultDueDate = '', onSave, onClose }) => {
     }
   };
 
+  const presets = [
+    ['Today', today],
+    ['Tomorrow', addDays(today, 1)],
+    ['Next week', addDays(today, 7)],
+  ];
+
   const footer = (
     <>
-      <button type="button" className="fv-btn fv-btn-secondary" onClick={onClose}>
+      {editing && onDelete && (
+        <button
+          type="button"
+          className="fv-btn fv-btn-ghost danger fv-footer-start"
+          onClick={() => {
+            onDelete(todo);
+            onClose();
+          }}
+        >
+          <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" /> Delete
+        </button>
+      )}
+      <button type="button" className="fv-btn fv-btn-subtle" onClick={onClose}>
         Cancel
       </button>
       <button type="submit" form="fv-task-form" className="fv-btn fv-btn-primary" disabled={saving}>
@@ -61,93 +83,122 @@ const TaskForm = ({ todo, defaultDueDate = '', onSave, onClose }) => {
   return (
     <Modal isOpen onClose={onClose} title={editing ? 'Edit task' : 'New task'} footer={footer}>
       <form id="fv-task-form" className="fv-form" onSubmit={handleSubmit} noValidate>
-        <label className="fv-field">
-          <span className="fv-label">Title</span>
-          <input
-            data-autofocus
-            className="fv-input"
-            value={form.title}
-            onChange={set('title')}
-            placeholder="What needs to be done?"
-            maxLength={200}
-            required
-          />
-        </label>
+        <input
+          data-autofocus={editing ? 'true' : 'always'}
+          className="fv-title-input"
+          value={form.title}
+          onChange={set('title')}
+          placeholder="Task name"
+          aria-label="Title"
+          maxLength={200}
+          required
+          enterKeyHint="done"
+        />
+        <textarea
+          className="fv-desc-input"
+          value={form.description}
+          onChange={set('description')}
+          placeholder="Notes"
+          aria-label="Description"
+          rows={2}
+        />
 
-        <label className="fv-field">
-          <span className="fv-label">Description (optional)</span>
-          <textarea
-            className="fv-textarea"
-            value={form.description}
-            onChange={set('description')}
-            rows={3}
-          />
-        </label>
-
-        <div className="fv-form-row">
-          <label className="fv-field">
-            <span className="fv-label">Priority</span>
-            <select className="fv-select" value={form.priority} onChange={set('priority')}>
-              {PRIORITIES.map((p) => (
-                <option key={p} value={p}>{cap(p)}</option>
-              ))}
-            </select>
-          </label>
-          <label className="fv-field">
-            <span className="fv-label">Category</span>
-            <select className="fv-select" value={form.category} onChange={set('category')}>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{cap(c)}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="fv-form-row">
-          <div className="fv-field">
-            <label className="fv-label" htmlFor="fv-task-date">Due date</label>
-            <div className="fv-clearable">
-              <input
-                id="fv-task-date"
-                type="date"
-                className="fv-input"
-                value={form.dueDate}
-                onChange={set('dueDate')}
-              />
-              {form.dueDate && (
-                <button
-                  type="button"
-                  className="fv-icon-btn"
-                  aria-label="Clear due date"
-                  onClick={() => setForm((f) => ({ ...f, dueDate: '', dueTime: '' }))}
-                >
-                  ×
-                </button>
-              )}
+        <div className="fv-props">
+          <div className="fv-prop">
+            <span className="fv-prop-label"><CalendarDays {...ic} /> Due</span>
+            <div className="fv-prop-control">
+              <div className="fv-seg-wrap">
+                {presets.map(([label, iso]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={`fv-pill${form.dueDate === iso ? ' on' : ''}`}
+                    aria-pressed={form.dueDate === iso}
+                    onClick={() => patch({ dueDate: form.dueDate === iso ? '' : iso, ...(form.dueDate === iso ? { dueTime: '' } : {}) })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="fv-clearable">
+                <input
+                  type="date"
+                  className="fv-input fv-num"
+                  value={form.dueDate}
+                  onChange={set('dueDate')}
+                  aria-label="Due date"
+                />
+                {form.dueDate && (
+                  <button type="button" className="fv-icon-btn sm" aria-label="Clear due date" onClick={() => patch({ dueDate: '', dueTime: '' })}>
+                    <X size={14} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-          <div className="fv-field">
-            <label className="fv-label" htmlFor="fv-task-time">Time (optional)</label>
-            <div className="fv-clearable">
-              <input
-                id="fv-task-time"
-                type="time"
-                className="fv-input"
-                value={form.dueTime}
-                onChange={set('dueTime')}
-                disabled={!form.dueDate}
-                title={form.dueDate ? undefined : 'Pick a date first'}
-              />
-              {form.dueTime && (
-                <button
-                  type="button"
-                  className="fv-icon-btn"
-                  aria-label="Clear time"
-                  onClick={() => setForm((f) => ({ ...f, dueTime: '' }))}
-                >
-                  ×
-                </button>
-              )}
+
+          <div className="fv-prop">
+            <span className="fv-prop-label"><Clock {...ic} /> Time</span>
+            <div className="fv-prop-control">
+              <div className="fv-clearable">
+                <input
+                  type="time"
+                  className="fv-input fv-num"
+                  value={form.dueTime}
+                  onChange={set('dueTime')}
+                  disabled={!form.dueDate}
+                  aria-label="Due time"
+                  title={form.dueDate ? undefined : 'Pick a date first'}
+                />
+                {form.dueTime && (
+                  <button type="button" className="fv-icon-btn sm" aria-label="Clear time" onClick={() => patch({ dueTime: '' })}>
+                    <X size={14} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              {!form.dueDate && <span className="fv-prop-hint">Set a date first</span>}
+            </div>
+          </div>
+
+          <div className="fv-prop">
+            <span className="fv-prop-label"><Flag {...ic} /> Priority</span>
+            <div className="fv-prop-control">
+              <div className="fv-seg" role="radiogroup" aria-label="Priority">
+                {PRIORITIES.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    role="radio"
+                    aria-checked={form.priority === p}
+                    className={`fv-seg-btn${form.priority === p ? ' on' : ''}`}
+                    onClick={() => patch({ priority: p })}
+                  >
+                    <span className={`fv-prio-dot prio-${p}`} aria-hidden="true" />
+                    {cap(p)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="fv-prop">
+            <span className="fv-prop-label"><Tag {...ic} /> Category</span>
+            <div className="fv-prop-control">
+              <div className="fv-seg-wrap" role="radiogroup" aria-label="Category">
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={form.category === c}
+                    className={`fv-pill cat-${c}${form.category === c ? ' on' : ''}`}
+                    onClick={() => patch({ category: c })}
+                  >
+                    <span className="fv-tag-dot" aria-hidden="true" />
+                    {cap(c)}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>

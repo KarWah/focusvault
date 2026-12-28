@@ -1,104 +1,114 @@
+/* ================= Private PIN ================= */
 .pin-overlay {
   position: fixed;
   inset: 0;
   z-index: 4000;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  background: radial-gradient(60% 50% at 50% 45%, rgba(120, 10, 40, 0.35), rgba(4, 1, 3, 0.85));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: pin-fade 0.2s ease;
 }
+@keyframes pin-fade { from { opacity: 0; } }
 
 .pin-modal {
   position: relative;
   width: min(340px, 100%);
-  padding: 28px 24px 22px;
-  border-radius: 20px;
-  background: var(--v-surface-solid, #24283b);
-  color: var(--v-text, #c0caf5);
-  border: 1px solid var(--v-border, rgba(255, 255, 255, 0.1));
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+  padding: 34px 26px 24px;
+  border-radius: 26px;
   text-align: center;
+  color: var(--v-text);
+  background:
+    radial-gradient(100% 60% at 50% 0%, color-mix(in srgb, var(--v-primary) 26%, transparent), transparent 70%),
+    color-mix(in srgb, var(--v-surface-solid) 92%, black);
+  border: 1px solid var(--v-line);
+  box-shadow: 0 40px 90px -20px rgba(0, 0, 0, 0.95), 0 0 60px -20px color-mix(in srgb, var(--v-primary) 60%, transparent);
+  animation: pin-rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+@keyframes pin-rise { from { transform: translateY(14px) scale(0.98); opacity: 0; } }
+:where(.pin-modal) button { font: inherit; color: inherit; cursor: pointer; }
 
 .pin-close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font-size: 1.5rem;
-  opacity: 0.6;
-}
-.pin-close:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
-
-.pin-icon { font-size: 2.2rem; margin-bottom: 6px; }
-.pin-title { font-size: 1.15rem; margin-bottom: 4px; }
-.pin-subtitle { font-size: 0.85rem; opacity: 0.7; }
-
-.pin-field {
-  position: relative;
-  display: block;
-  margin: 20px auto 6px;
-  width: 200px;
-  height: 44px;
-  cursor: text;
-}
-
-/* Real input sits on top, invisible: keeps native numeric keyboard + paste + autofill-off. */
-.pin-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
+  padding: 0;
   border: 0;
-  font-size: 16px; /* prevents iOS zoom */
-  caret-color: transparent;
-}
-
-.pin-dots {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 18px;
-  height: 100%;
-  pointer-events: none;
-}
-
-.pin-dot {
-  width: 16px;
-  height: 16px;
   border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--v-text, #c0caf5) 50%, transparent);
-  transition: background 0.12s, transform 0.12s;
+  background: transparent;
+  color: var(--v-dim) !important;
 }
-.pin-dot.filled { background: var(--v-primary, #7c3aed); border-color: var(--v-primary, #7c3aed); transform: scale(1.1); }
-.pin-dot.err { border-color: #ef4444; }
+.pin-close svg { width: 20px; height: 20px; }
+.pin-close:hover { background: var(--v-hover); color: var(--v-text) !important; }
 
-.pin-field:focus-within .pin-dots { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--v-primary, #7c3aed) 60%, transparent)); }
-
-.pin-msg { min-height: 1.3em; font-size: 0.85rem; opacity: 0.75; margin-bottom: 10px; }
-.pin-error { color: #f87171; opacity: 1; }
-
-.pin-pad {
+.pin-icon {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, var(--v-primary), var(--v-secondary));
+  box-shadow: 0 0 34px -4px var(--v-primary), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
+.pin-icon svg { width: 26px; height: 26px; }
+.pin-title {
+  margin: 0 0 4px;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.6rem;
+  color: #fff;
+}
+.pin-subtitle { margin: 0; font-size: 0.86rem; color: var(--v-dim); }
+
+.pin-field { position: relative; display: block; margin: 22px auto 8px; cursor: text; }
+.pin-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; }
+.pin-dots { display: flex; justify-content: center; gap: 18px; padding: 8px 0; }
+.pin-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--v-text) 40%, transparent);
+  transition: all 0.18s ease;
+}
+.pin-dot.filled { background: var(--v-accent); border-color: var(--v-accent); transform: scale(1.12); box-shadow: 0 0 14px var(--v-accent); }
+.pin-dot.err { border-color: #f43f5e; animation: pin-shake 0.35s; }
+@keyframes pin-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+.pin-msg { min-height: 1.3em; margin: 0 0 14px; font-size: 0.84rem; color: var(--v-dim); }
+.pin-error { color: #fda4af; }
+
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; justify-items: center; }
 .pin-pad button {
-  height: 52px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  color: inherit;
-  font-size: 1.3rem;
-  font-weight: 600;
-  -webkit-tap-highlight-color: transparent;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--v-line);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 1.45rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s, box-shadow 0.15s, transform 0.08s;
 }
-.pin-pad button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
-.pin-pad button:active:not(:disabled) { background: var(--v-primary, #7c3aed); color: #fff; }
-.pin-pad button:disabled { opacity: 0.4; cursor: default; }
+.pin-pad button svg { width: 22px; height: 22px; }
+.pin-pad button:last-child { border-color: transparent; background: transparent; }
+.pin-pad button:hover:not(:disabled) { background: var(--v-hover); }
+.pin-pad button:active:not(:disabled) {
+  transform: scale(0.94);
+  color: #fff;
+  background: color-mix(in srgb, var(--v-primary) 70%, transparent);
+  box-shadow: 0 0 22px -2px var(--v-primary);
+}
+.pin-pad button:disabled { opacity: 0.35; cursor: default; }

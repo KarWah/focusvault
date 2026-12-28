@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { X, CircleAlert } from 'lucide-react';
 import './Toast.css';
 
 /**
@@ -16,7 +17,8 @@ const Toast = ({ toast, onDismiss }) => {
 
   return (
     <div className="fv-toast-wrap" role="status" aria-live="polite">
-      <div className={`fv-toast${toast.error ? ' fv-toast-error' : ''}`}>
+      <div key={toast.id} className={`fv-toast${toast.error ? ' fv-toast-error' : ''}`}>
+        {toast.error && <CircleAlert size={16} strokeWidth={1.9} aria-hidden="true" className="fv-toast-icon" />}
         <span className="fv-toast-msg">{toast.message}</span>
         {toast.actionLabel && (
           <button
@@ -30,13 +32,8 @@ const Toast = ({ toast, onDismiss }) => {
             {toast.actionLabel}
           </button>
         )}
-        <button
-          type="button"
-          className="fv-toast-close"
-          aria-label="Dismiss"
-          onClick={() => onDismiss(toast.id)}
-        >
-          ×
+        <button type="button" className="fv-toast-close" aria-label="Dismiss" onClick={() => onDismiss(toast.id)}>
+          <X size={15} strokeWidth={1.9} aria-hidden="true" />
         </button>
       </div>
     </div>

@@ -1,13 +1,13 @@
-/* Vault ("nsfw") theme wrapper. App.jsx puts .nsfw-theme around <FileVault>.
+/* Vault ("nsfw") theme wrapper — dark only, boudoir palette by default. App.jsx puts .nsfw-theme around <FileVault>.
    The vault's own colors come from the user theme (set inline on .vlt-root as --v-*);
    these are only defaults/fallbacks. The vault manages its own scrolling. */
 .nsfw-theme {
-  --v-primary: #7c3aed;
-  --v-secondary: #4f46e5;
-  --v-accent: #ec4899;
-  --v-bg: #1a1b26;
-  --v-surface-solid: #24283b;
-  --v-text: #c0caf5;
+  --v-primary: #e11d48;
+  --v-secondary: #9f1239;
+  --v-accent: #f472b6;
+  --v-bg: #0a0609;
+  --v-surface-solid: #160b12;
+  --v-text: #f5e6ec;
 
   /* legacy names still used by some shared styles */
   --primary-color: var(--v-primary);
@@ -31,7 +31,7 @@
   background-color: var(--v-bg);
   color: var(--v-text);
   color-scheme: dark;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 

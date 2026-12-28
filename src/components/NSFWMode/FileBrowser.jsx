@@ -1,7 +1,9 @@
 import React, { memo, useRef, useState } from 'react';
 import { format } from 'date-fns';
+import { Check, Ellipsis, Lock, Play } from 'lucide-react';
 import api from '../../api';
-import { formatSize, iconOf, kindOf, typeLabel } from './vaultUtils';
+import { formatSize, kindOf, typeLabel } from './vaultUtils';
+import { iconFor } from './icons';
 import './FileBrowser.css';
 
 const LONG_PRESS_MS = 500;
@@ -17,15 +19,16 @@ const FileCard = memo(function FileCard({ file, list, selectMode, selected, show
   const [thumbFailed, setThumbFailed] = useState(false);
   const kind = kindOf(file);
   const showThumb = file.hasThumb && !thumbFailed;
+  const Icon = iconFor(file);
 
   return (
     <div
-      className={`fb-card${selected ? ' selected' : ''}${selectMode ? ' select-mode' : ''}`}
+      className={`fb-card fb-k-${kind}${selected ? ' selected' : ''}${showThumb ? ' has-thumb' : ' no-thumb'}`}
       data-id={file.id}
       role="button"
       tabIndex={0}
       aria-pressed={selectMode ? selected : undefined}
-      title={file.name}
+      aria-label={file.name}
     >
       <div className="fb-thumb">
         {showThumb ? (
@@ -38,11 +41,11 @@ const FileCard = memo(function FileCard({ file, list, selectMode, selected, show
             onError={() => setThumbFailed(true)}
           />
         ) : (
-          <span className="fb-icon" aria-hidden="true">{iconOf(file)}</span>
+          <span className="fb-icon" aria-hidden="true"><Icon strokeWidth={1.4} /></span>
         )}
-        {kind === 'video' && !list && <span className="fb-play" aria-hidden="true">▶</span>}
-        {!list && <span className={`fb-badge fb-badge-${kind}`}>{typeLabel(file)}</span>}
-        {file.hidden && showHiddenBadge && <span className="fb-hidden-badge" title="Private">🔒</span>}
+        {!list && kind === 'video' && <span className="fb-tag fb-tag-play" aria-hidden="true"><Play fill="currentColor" strokeWidth={0} /></span>}
+        {!list && kind === 'gif' && <span className="fb-tag">GIF</span>}
+        {file.hidden && showHiddenBadge && <span className="fb-private" title="Private"><Lock strokeWidth={2.2} /></span>}
         <span
           className="fb-check"
           data-action="select"
@@ -50,7 +53,7 @@ const FileCard = memo(function FileCard({ file, list, selectMode, selected, show
           aria-checked={selected}
           aria-label={selected ? 'Deselect' : 'Select'}
         >
-          {selected ? '✓' : ''}
+          <Check strokeWidth={3} />
         </span>
       </div>
 
@@ -63,21 +66,14 @@ const FileCard = memo(function FileCard({ file, list, selectMode, selected, show
             <div className="fb-col fb-date">{fmtDate(file.createdAt)}</div>
           </>
         ) : (
-          <div className="fb-meta">
-            <span>{formatSize(file.size)}</span>
-            <span>{fmtDate(file.createdAt)}</span>
-          </div>
+          <div className="fb-meta">{typeLabel(file)} · {formatSize(file.size)}</div>
         )}
       </div>
 
       {!selectMode && (
-        <div className="fb-actions">
-          <button data-action="rename" title="Rename" aria-label="Rename">✎</button>
-          <button data-action="hide" title={file.hidden ? 'Make public' : 'Make private'} aria-label={file.hidden ? 'Unhide' : 'Hide'}>
-            {file.hidden ? '👁' : '🙈'}
-          </button>
-          <button data-action="delete" className="danger" title="Delete" aria-label="Delete">🗑</button>
-        </div>
+        <button className="fb-more" data-action="menu" aria-label="More actions" title="More actions">
+          <Ellipsis />
+        </button>
       )}
     </div>
   );
@@ -86,13 +82,14 @@ const FileCard = memo(function FileCard({ file, list, selectMode, selected, show
 /**
  * Props:
  *  files, viewMode ('grid'|'list'), selectMode, selectedIds (Set), showHiddenBadge
- *  onItemClick(id, event), onItemAction(id, action), onLongPress(id)
+ *  onItemClick(id, event), onItemAction(id, action, event), onLongPress(id)
+ *  action 'menu' is also sent on right-click (event has clientX/clientY).
  */
 const FileBrowser = ({
   files, viewMode, selectMode, selectedIds, showHiddenBadge,
   onItemClick, onItemAction, onLongPress,
 }) => {
-  const press = useRef(null); // { id, x, y, timer, fired }
+  const press = useRef(null); // { id, x, y, timer }
   const suppressClick = useRef(false);
   const list = viewMode === 'list';
 
@@ -151,12 +148,16 @@ const FileBrowser = ({
 
   const onContextMenu = (e) => {
     // Long-press on touch otherwise opens the native image menu.
-    if (press.current || suppressClick.current) e.preventDefault();
+    if (press.current || suppressClick.current) { e.preventDefault(); return; }
+    const card = e.target.closest('[data-id]');
+    if (!card || selectMode) return;
+    e.preventDefault();
+    onItemAction(card.dataset.id, 'menu', e);
   };
 
   return (
     <div
-      className={`fb ${list ? 'fb-list' : 'fb-grid'}`}
+      className={`fb ${list ? 'fb-list' : 'fb-grid'}${selectMode ? ' is-selecting' : ''}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
@@ -174,7 +175,7 @@ const FileBrowser = ({
             <span className="fb-col fb-size">Size</span>
             <span className="fb-col fb-date">Added</span>
           </div>
-          <span className="fb-actions-spacer" />
+          <span className="fb-more-spacer" />
         </div>
       )}
       {files.map((file) => (

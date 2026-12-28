@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import Modal from '../common/Modal';
+import { Smartphone, BellRing, Clock, Send, MessageCircle, ChevronRight, Info } from 'lucide-react';
 import { api } from '../../api';
 import { pushSupported, isPushEnabled, enablePush, disablePush } from '../../push';
-import './TaskForm.css';
+import Switch from './Switch';
 import './NotificationSettings.css';
 
 const REMINDER_OPTIONS = [
@@ -21,6 +21,8 @@ const isIOS = () =>
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
+const ic = { size: 18, strokeWidth: 1.75, 'aria-hidden': true };
+
 const Msg = ({ m }) =>
   m ? (
     <p className={`fv-ns-msg ${m.ok ? 'ok' : 'err'}`} role={m.ok ? 'status' : 'alert'}>
@@ -28,7 +30,8 @@ const Msg = ({ m }) =>
     </p>
   ) : null;
 
-const NotificationSettings = ({ onClose }) => {
+/** Settings page (notifications). Rendered in the main column / phone Settings tab. */
+const NotificationSettings = () => {
   const [settings, setSettings] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -104,9 +107,10 @@ const NotificationSettings = ({ onClose }) => {
     setSaveMsg(null);
     try {
       await save();
-      onClose();
+      setSaveMsg({ ok: true, text: 'Saved.' });
     } catch (err) {
       setSaveMsg({ ok: false, text: err.message });
+    } finally {
       setSaving(false);
     }
   };
@@ -120,7 +124,7 @@ const NotificationSettings = ({ onClose }) => {
       const n = (r && r.sent && r.sent.push) || 0;
       const tg = !!(r && r.sent && r.sent.telegram);
       if (!n && !tg) {
-        setTestMsg({ ok: false, text: 'Nothing was delivered. Turn on push above or set up Telegram.' });
+        setTestMsg({ ok: false, text: 'Nothing was delivered. Turn on push for this device or set up Telegram.' });
       } else {
         const parts = [];
         if (n) parts.push(`${n} device${n === 1 ? '' : 's'}`);
@@ -134,112 +138,115 @@ const NotificationSettings = ({ onClose }) => {
     }
   };
 
-  const footer = (
-    <>
-      <button type="button" className="fv-btn fv-btn-secondary" onClick={onClose}>
-        Cancel
-      </button>
-      <button
-        type="button"
-        className="fv-btn fv-btn-primary"
-        onClick={handleSave}
-        disabled={!settings || saving}
-      >
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-    </>
-  );
+  const reminderValue = settings ? Number(settings.reminderMinutes) : 15;
+  const knownReminder = REMINDER_OPTIONS.some(([v]) => v === reminderValue);
 
   return (
-    <Modal isOpen onClose={onClose} title="Notifications" footer={footer}>
-      <div className="fv-ns">
-        {/* ---- Push ---- */}
-        <section className="fv-ns-section">
-          <h3>Phone &amp; desktop push notifications</h3>
-          <p className="fv-ns-desc">
-            Reminders are sent by your FocusVault server, even when this app is closed. Turn this on
-            separately on every device that should receive them.
-          </p>
+    <div className="fv-view fv-settings">
+      <header className="fv-view-head">
+        <div className="fv-view-titles">
+          <h1 className="fv-view-title">Settings</h1>
+          <p className="fv-view-sub">Reminders are sent by your FocusVault server, even when the app is closed.</p>
+        </div>
+      </header>
 
-          {!supported ? (
-            <p className="fv-ns-msg err">
-              This browser doesn&apos;t support push notifications
-              {iosNeedsInstall ? ' here — see the note below.' : '.'}
-            </p>
-          ) : (
-            <div className="fv-ns-push">
-              <span className={`fv-ns-status ${pushOn ? 'on' : 'off'}`}>
-                {pushOn === null ? 'Checking…' : pushOn ? 'On for this device' : 'Off for this device'}
+      <div className="fv-view-body">
+        {/* ---- This device ---- */}
+        <h3 className="fv-group-title">This device</h3>
+        <div className="fv-group">
+          <div className="fv-group-row">
+            <span className="fv-group-icon"><Smartphone {...ic} /></span>
+            <span className="fv-group-text">
+              <span className="fv-group-label">Push notifications</span>
+              <span className="fv-group-sub">
+                {!supported
+                  ? 'Not supported in this browser'
+                  : pushOn === null
+                    ? 'Checking…'
+                    : pushOn ? 'On for this device' : 'Off for this device'}
               </span>
-              <button
-                type="button"
-                className={`fv-btn ${pushOn ? 'fv-btn-secondary' : 'fv-btn-primary'}`}
-                onClick={togglePush}
+            </span>
+            {supported && (
+              <Switch
+                checked={!!pushOn}
+                onChange={togglePush}
                 disabled={pushBusy || pushOn === null}
-              >
-                {pushBusy ? 'Please wait…' : pushOn ? 'Disable' : 'Enable on this device'}
-              </button>
+                label="Push notifications on this device"
+              />
+            )}
+          </div>
+          {(iosNeedsInstall || !supported) && (
+            <div className="fv-group-row note">
+              <span className="fv-group-icon"><Info {...ic} /></span>
+              <span className="fv-group-sub">
+                On iPhone/iPad, open this page in Safari, use Share, then Add to Home Screen, and enable push from
+                the home-screen app. Other devices need the https:// (Tailscale) address.
+              </span>
             </div>
           )}
-          <Msg m={pushMsg} />
-
-          <p className={`fv-ns-note${iosNeedsInstall ? ' highlight' : ''}`}>
-            <strong>iPhone/iPad:</strong> push only works after opening this page in Safari and using
-            Share → <em>Add to Home Screen</em>, then enabling it from the home-screen app.
-          </p>
-        </section>
+        </div>
+        <Msg m={pushMsg} />
 
         {loadError && <p className="fv-ns-msg err">Couldn&apos;t load settings: {loadError}</p>}
-        {!settings && !loadError && <p className="fv-ns-desc">Loading settings…</p>}
+        {!settings && !loadError && <div className="fv-skel-row" />}
 
         {settings && (
           <>
             {/* ---- Reminders ---- */}
-            <section className="fv-ns-section">
-              <h3>Reminders</h3>
-              <label className="fv-inline-check">
-                <input
-                  type="checkbox"
-                  className="fv-check"
-                  checked={!!settings.enabled}
-                  onChange={(e) => change('enabled', e.target.checked)}
-                />
-                Send reminders for tasks and notes
-              </label>
-              <label className="fv-field">
-                <span className="fv-label">Remind me before a task is due</span>
-                <select
-                  className="fv-select"
-                  value={settings.reminderMinutes}
-                  onChange={(e) => change('reminderMinutes', Number(e.target.value))}
-                  disabled={!settings.enabled}
-                >
-                  {REMINDER_OPTIONS.some(([v]) => v === Number(settings.reminderMinutes)) ? null : (
-                    <option value={settings.reminderMinutes}>{settings.reminderMinutes} minutes</option>
-                  )}
-                  {REMINDER_OPTIONS.map(([v, label]) => (
-                    <option key={v} value={v}>{label}</option>
-                  ))}
-                </select>
-              </label>
-              <div>
-                <button
-                  type="button"
-                  className="fv-btn fv-btn-secondary"
-                  onClick={handleTest}
-                  disabled={testing}
-                >
-                  {testing ? 'Sending…' : 'Send test notification'}
-                </button>
+            <h3 className="fv-group-title">Reminders</h3>
+            <div className="fv-group">
+              <div className="fv-group-row">
+                <span className="fv-group-icon"><BellRing {...ic} /></span>
+                <span className="fv-group-text">
+                  <span className="fv-group-label">Send reminders</span>
+                  <span className="fv-group-sub">For tasks with a due time and notes with a reminder</span>
+                </span>
+                <Switch checked={!!settings.enabled} onChange={(v) => change('enabled', v)} label="Send reminders" />
               </div>
-              <Msg m={testMsg} />
-            </section>
+              <label className={`fv-group-row${settings.enabled ? '' : ' disabled'}`}>
+                <span className="fv-group-icon"><Clock {...ic} /></span>
+                <span className="fv-group-text">
+                  <span className="fv-group-label">Task reminder</span>
+                  <span className="fv-group-sub">How long before the due time</span>
+                </span>
+                <span className="fv-group-select">
+                  <select
+                    value={reminderValue}
+                    onChange={(e) => change('reminderMinutes', Number(e.target.value))}
+                    disabled={!settings.enabled}
+                  >
+                    {!knownReminder && <option value={reminderValue}>{reminderValue} minutes</option>}
+                    {REMINDER_OPTIONS.map(([v, label]) => (
+                      <option key={v} value={v}>{label}</option>
+                    ))}
+                  </select>
+                  <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+              </label>
+              <button type="button" className="fv-group-row action" onClick={handleTest} disabled={testing}>
+                <span className="fv-group-icon"><Send {...ic} /></span>
+                <span className="fv-group-text">
+                  <span className="fv-group-label accent">{testing ? 'Sending…' : 'Send test notification'}</span>
+                </span>
+              </button>
+            </div>
+            <Msg m={testMsg} />
 
             {/* ---- Telegram ---- */}
-            <details className="fv-ns-details">
-              <summary>Telegram (optional fallback)</summary>
+            <h3 className="fv-group-title">Fallback</h3>
+            <details className="fv-group fv-ns-details">
+              <summary className="fv-group-row">
+                <span className="fv-group-icon"><MessageCircle {...ic} /></span>
+                <span className="fv-group-text">
+                  <span className="fv-group-label">Telegram</span>
+                  <span className="fv-group-sub">
+                    {settings.telegramBotToken && settings.telegramChatId ? 'Configured' : 'Optional'}
+                  </span>
+                </span>
+                <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="fv-details-caret" />
+              </summary>
               <div className="fv-ns-details-body">
-                <p className="fv-ns-desc">
+                <p className="fv-group-sub">
                   Also send reminders through a Telegram bot. Create one with <strong>@BotFather</strong>{' '}
                   (<code>/newbot</code>), message your bot once, then find your chat ID at{' '}
                   <code>api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code>.
@@ -274,7 +281,16 @@ const NotificationSettings = ({ onClose }) => {
 
         <Msg m={saveMsg} />
       </div>
-    </Modal>
+
+      {(dirty || saving) && (
+        <div className="fv-savebar" role="region" aria-label="Unsaved changes">
+          <span>Unsaved changes</span>
+          <button type="button" className="fv-btn fv-btn-primary sm" onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      )}
+    </div>
   );
 };
 

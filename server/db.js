@@ -42,6 +42,11 @@ addColumn('events', 'notifyTime', 'TEXT');
 addColumn('files', 'hidden', 'INTEGER DEFAULT 0');
 addColumn('files', 'format', 'INTEGER DEFAULT 1');   // 1 = legacy whole-file GCM, 2 = chunked
 addColumn('files', 'thumbMime', 'TEXT');             // set once the thumbnail is an encrypted blob
+addColumn('files', 'asset', 'INTEGER DEFAULT 0');     // theme-only file (sticker/background), not in the file list
+addColumn('stickers', 'fileId', 'TEXT');
+addColumn('stickers', 'mimeType', 'TEXT');
+addColumn('stickers', 'rotation', 'REAL DEFAULT 0');
+addColumn('stickers', 'opacity', 'REAL DEFAULT 1');
 
 // Old reminder bookkeeping lived in settings as notified_* keys; it now has its own table.
 db.prepare("DELETE FROM settings WHERE key LIKE 'notified\\_%' ESCAPE '\\'").run();
@@ -119,26 +124,28 @@ const events = {
 };
 
 // ---------- files ----------
-const FILE_COLS = 'id, name, mimeType, size, createdAt, hidden, format, thumbMime, storagePath';
+const FILE_COLS = 'id, name, mimeType, size, createdAt, hidden, asset, format, thumbMime, storagePath';
 const toMeta = (r) => r && ({
   id: r.id, name: r.name, mimeType: r.mimeType || 'application/octet-stream', size: r.size || 0,
-  createdAt: r.createdAt, hidden: !!r.hidden, hasThumb: !!r.thumbMime, thumbMime: r.thumbMime || null,
+  createdAt: r.createdAt, hidden: !!r.hidden, asset: !!r.asset, hasThumb: !!r.thumbMime, thumbMime: r.thumbMime || null,
 });
 
 const files = {
   list(includeHidden) {
-    const sql = `SELECT ${FILE_COLS} FROM files ${includeHidden ? '' : 'WHERE hidden = 0'} ORDER BY createdAt DESC`;
+    const sql = `SELECT ${FILE_COLS} FROM files WHERE asset = 0 ${includeHidden ? '' : 'AND hidden = 0'} ORDER BY createdAt DESC`;
     return db.prepare(sql).all().map(toMeta);
   },
-  hiddenCount: () => db.prepare('SELECT COUNT(*) AS c FROM files WHERE hidden = 1').get().c,
+  listAssets: () => db.prepare(`SELECT ${FILE_COLS} FROM files WHERE asset = 1 ORDER BY createdAt DESC`).all().map(toMeta),
+  hiddenCount: () => db.prepare('SELECT COUNT(*) AS c FROM files WHERE hidden = 1 AND asset = 0').get().c,
   getRow: (id) => plain(db.prepare(`SELECT ${FILE_COLS} FROM files WHERE id = ?`).get(id)),
   get: (id) => toMeta(files.getRow(id)),
   create(f) {
-    db.prepare(`INSERT INTO files (id, name, mimeType, size, createdAt, hidden, format, thumbMime, storagePath, thumbnail)
-      VALUES (?, ?, ?, ?, ?, 0, 2, ?, NULL, NULL)`).run(f.id, f.name, f.mimeType, f.size, f.createdAt, f.thumbMime ?? null);
+    db.prepare(`INSERT INTO files (id, name, mimeType, size, createdAt, hidden, asset, format, thumbMime, storagePath, thumbnail)
+      VALUES (?, ?, ?, ?, ?, 0, ?, 2, ?, NULL, NULL)`).run(f.id, f.name, f.mimeType, f.size, f.createdAt, f.asset ? 1 : 0, f.thumbMime ?? null);
     return files.get(f.id);
   },
   rename: (id, name) => db.prepare('UPDATE files SET name = ? WHERE id = ?').run(name, id),
+  setAsset: (id, asset) => db.prepare('UPDATE files SET asset = ? WHERE id = ?').run(asset ? 1 : 0, id),
   setHidden: (id, hidden) => db.prepare('UPDATE files SET hidden = ? WHERE id = ?').run(hidden ? 1 : 0, id),
   remove: (id) => db.prepare('DELETE FROM files WHERE id = ?').run(id),
   // migration helpers
@@ -150,13 +157,14 @@ const files = {
 };
 
 // ---------- stickers ----------
-const STICKER_FIELDS = ['x', 'y', 'width', 'height', 'zIndex'];
+const STICKER_FIELDS = ['x', 'y', 'width', 'height', 'rotation', 'opacity', 'zIndex'];
 const stickers = {
   list: () => db.prepare('SELECT * FROM stickers ORDER BY zIndex ASC').all().map(plain),
   create(s) {
-    db.prepare(`INSERT INTO stickers (id, imageData, x, y, width, height, zIndex) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .run(s.id, s.imageData, s.x, s.y, s.width, s.height, s.zIndex);
-    return s;
+    db.prepare(`INSERT INTO stickers (id, fileId, mimeType, imageData, x, y, width, height, rotation, opacity, zIndex)
+      VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(s.id, s.fileId, s.mimeType, s.x, s.y, s.width, s.height, s.rotation, s.opacity, s.zIndex);
+    return { ...s, imageData: null };
   },
   update(id, changes) {
     const keys = Object.keys(changes).filter(k => STICKER_FIELDS.includes(k) && Number.isFinite(Number(changes[k])));
@@ -166,6 +174,10 @@ const stickers = {
   },
   remove: (id) => db.prepare('DELETE FROM stickers WHERE id = ?').run(id),
   clear: () => db.prepare('DELETE FROM stickers').run(),
+  removeByFile: (fileId) => db.prepare('DELETE FROM stickers WHERE fileId = ?').run(fileId),
+  fileIds: () => db.prepare('SELECT DISTINCT fileId FROM stickers WHERE fileId IS NOT NULL').all().map(r => r.fileId),
+  legacy: () => db.prepare('SELECT id, imageData FROM stickers WHERE fileId IS NULL AND imageData IS NOT NULL').all().map(plain),
+  setFile: (id, fileId, mimeType) => db.prepare('UPDATE stickers SET fileId = ?, mimeType = ?, imageData = NULL WHERE id = ?').run(fileId, mimeType, id),
 };
 
 // ---------- push / reminders ----------

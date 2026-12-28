@@ -1,14 +1,17 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  House, Images, Film, Download, FileText, Folder, Music, File, Play, Check, X, ArrowUp, ChevronRight,
+} from 'lucide-react';
 import api, { ApiError } from '../../api';
 import { formatSize } from './vaultUtils';
 import './CustomFilePicker.css';
 
 const PLACES = [
-  ['home', '🏠', 'Home'],
-  ['pictures', '🖼️', 'Pictures'],
-  ['videos', '🎬', 'Videos'],
-  ['downloads', '📥', 'Downloads'],
-  ['documents', '📄', 'Documents'],
+  ['home', House, 'Home'],
+  ['pictures', Images, 'Pictures'],
+  ['videos', Film, 'Videos'],
+  ['downloads', Download, 'Downloads'],
+  ['documents', FileText, 'Documents'],
 ];
 
 const matchesFilter = (item, filter) => {
@@ -21,19 +24,20 @@ const matchesFilter = (item, filter) => {
 };
 
 const itemIcon = (item) => {
-  if (item.isDirectory) return '📁';
+  if (item.isDirectory) return Folder;
   const m = item.mimeType || '';
-  if (m.startsWith('image/')) return '🖼️';
-  if (m.startsWith('video/')) return '🎬';
-  if (m.startsWith('audio/')) return '🎵';
-  if (m === 'application/pdf') return '📕';
-  return '📄';
+  if (m.startsWith('image/')) return Images;
+  if (m.startsWith('video/')) return Film;
+  if (m.startsWith('audio/')) return Music;
+  if (m === 'application/pdf' || m.startsWith('text/')) return FileText;
+  return File;
 };
 
 const PickerItem = memo(function PickerItem({ item, selected }) {
   const [thumbFailed, setThumbFailed] = useState(false);
   const m = item.mimeType || '';
   const canThumb = !item.isDirectory && (m.startsWith('image/') || m.startsWith('video/')) && !thumbFailed;
+  const Icon = itemIcon(item);
   return (
     <div
       className={`cfp-item${selected ? ' selected' : ''}${item.isDirectory ? ' dir' : ''}`}
@@ -53,10 +57,10 @@ const PickerItem = memo(function PickerItem({ item, selected }) {
             onError={() => setThumbFailed(true)}
           />
         ) : (
-          <span className="cfp-icon">{itemIcon(item)}</span>
+          <span className="cfp-icon"><Icon strokeWidth={item.isDirectory ? 1.3 : 1.5} fill={item.isDirectory ? 'currentColor' : 'none'} fillOpacity={0.18} /></span>
         )}
-        {m.startsWith('video/') && <span className="cfp-video">▶</span>}
-        {!item.isDirectory && <span className="cfp-check">{selected ? '✓' : ''}</span>}
+        {m.startsWith('video/') && <span className="cfp-video"><Play fill="currentColor" strokeWidth={0} /></span>}
+        {!item.isDirectory && <span className="cfp-check"><Check strokeWidth={3} /></span>}
       </div>
       <div className="cfp-name">{item.name}</div>
       {!item.isDirectory && <div className="cfp-size">{formatSize(item.size)}</div>}
@@ -68,7 +72,7 @@ const PickerItem = memo(function PickerItem({ item, selected }) {
  * Browse this PC's files (only offered when api.client().local is true).
  * onSelect(paths[]) is called with the chosen absolute paths.
  */
-const CustomFilePicker = ({ onSelect, onClose, filter = 'all', onSessionExpired }) => {
+const CustomFilePicker = ({ onSelect, onClose, filter = 'all', onSessionExpired, title = 'Import from this PC' }) => {
   const [places, setPlaces] = useState({});
   const [dir, setDir] = useState(null); // { path, parent, items }
   const [loading, setLoading] = useState(true);
@@ -189,34 +193,34 @@ const CustomFilePicker = ({ onSelect, onClose, filter = 'all', onSessionExpired 
 
   return (
     <div className="cfp-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="cfp-modal" role="dialog" aria-modal="true" aria-label="Import from this PC">
+      <div className="cfp-modal" role="dialog" aria-modal="true" aria-label={title}>
         <header className="cfp-header">
-          <h2>Import from this PC</h2>
-          <button onClick={onClose} className="cfp-close" aria-label="Close">×</button>
+          <h2>{title}</h2>
+          <button onClick={onClose} className="cfp-close" aria-label="Close"><X /></button>
         </header>
 
         <div className="cfp-body">
           <nav className="cfp-places">
-            {PLACES.map(([key, icon, label]) => (
+            {PLACES.map(([key, Icon, label]) => (
               <button
                 key={key}
                 className={places[key] && dir?.path === places[key] ? 'active' : ''}
                 onClick={() => places[key] && open(places[key])}
                 disabled={!places[key]}
               >
-                <span>{icon}</span>{label}
+                <Icon />{label}
               </button>
             ))}
           </nav>
 
           <div className="cfp-main">
             <div className="cfp-bar">
-              <button className="cfp-up" onClick={() => dir?.parent && open(dir.parent)} disabled={!dir?.parent} aria-label="Up one folder" title="Up (Backspace)">↑</button>
+              <button className="cfp-up" onClick={() => dir?.parent && open(dir.parent)} disabled={!dir?.parent} aria-label="Up one folder" title="Up (Backspace)"><ArrowUp /></button>
               <div className="cfp-crumbs">
-                <button onClick={() => open('/')}>/</button>
+                <button onClick={() => open('/')} aria-label="Root">/</button>
                 {crumbs.map((c) => (
                   <React.Fragment key={c.path}>
-                    <span>/</span>
+                    <ChevronRight className="cfp-sep" />
                     <button onClick={() => open(c.path)}>{c.name}</button>
                   </React.Fragment>
                 ))}

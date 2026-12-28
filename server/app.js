@@ -230,10 +230,14 @@ app.get('/api/vault/files', requireSession, (req, res) => {
   res.json({ files: db.files.list(includeHidden), hiddenCount: db.files.hiddenCount() });
 });
 
-// Hidden files are only readable after the PIN (prevents fetching them by id).
-function visibleFile(req, id) {
+app.get('/api/vault/assets', requireSession, (req, res) => res.json({ files: db.files.listAssets() }));
+
+// Hidden files are only readable after the PIN (prevents fetching them by id), unless the
+// theme uses them as background/sticker.
+function visibleFile(req, id, { forRead = false } = {}) {
   const meta = db.files.get(id);
-  if (!meta || (meta.hidden && !req.session.hiddenUnlocked)) throw new HttpError(404, 'File not found');
+  const allowed = meta && (!meta.hidden || req.session.hiddenUnlocked || (forRead && vault.themeFileIds().has(meta.id)));
+  if (!allowed) throw new HttpError(404, 'File not found');
   return meta;
 }
 
@@ -272,7 +276,7 @@ async function streamBlob(req, res, name, size, contentType, extraHeaders = {}) 
 }
 
 app.get('/api/vault/files/:id/content', requireSession, wrap(async (req, res) => {
-  visibleFile(req, req.params.id);
+  visibleFile(req, req.params.id, { forRead: true });
   const meta = await vault.ensureV2(req.key, req.params.id);
   const name = store.contentName(meta.id);
   const size = await store.plainSize(req.key, name);
@@ -286,7 +290,7 @@ app.get('/api/vault/files/:id/content', requireSession, wrap(async (req, res) =>
 }));
 
 app.get('/api/vault/files/:id/thumb', requireSession, wrap(async (req, res) => {
-  const meta = visibleFile(req, req.params.id);
+  const meta = visibleFile(req, req.params.id, { forRead: true });
   if (!meta.hasThumb) throw new HttpError(404, 'No thumbnail');
   const buf = await store.readAll(req.key, store.thumbName(meta.id));
   res.setHeader('Content-Type', meta.thumbMime);
@@ -309,7 +313,7 @@ app.post('/api/vault/files', requireSession, upload.array('files', 200), wrap(as
     for (const f of req.files || []) {
       // multer decodes the filename as latin1; browsers send UTF-8
       const name = Buffer.from(f.originalname, 'latin1').toString('utf8');
-      try { out.push(await vault.importFromPath(req.key, f.path, name)); }
+      try { out.push(await vault.importFromPath(req.key, f.path, name, { asset: req.query.asset === '1' })); }
       catch (e) { errors.push({ name, error: e.message }); }
       finally { await fsp.rm(f.path, { force: true }); }
     }
@@ -325,7 +329,7 @@ app.post('/api/vault/import-local', requireSession, requireLocal, wrap(async (re
   for (const p of paths) {
     try {
       if (typeof p !== 'string' || !path.isAbsolute(p)) throw new Error('Invalid path');
-      out.push(await vault.importFromPath(req.key, p));
+      out.push(await vault.importFromPath(req.key, p, undefined, { asset: !!req.body.asset }));
     } catch (e) { errors.push({ path: p, error: e.message }); }
   }
   res.json({ files: out, errors });
@@ -333,7 +337,8 @@ app.post('/api/vault/import-local', requireSession, requireLocal, wrap(async (re
 
 app.patch('/api/vault/files/:id', requireSession, (req, res) => {
   const meta = visibleFile(req, req.params.id);
-  const { name, hidden } = req.body || {};
+  const { name, hidden, asset } = req.body || {};
+  if (asset !== undefined) db.files.setAsset(meta.id, !!asset);
   if (name !== undefined) db.files.rename(meta.id, vault.cleanName(str(name, 'name', { max: 255, required: true })));
   if (hidden !== undefined) {
     if (!hidden && !req.session.hiddenUnlocked) throw new HttpError(403, 'Unlock private files first');
@@ -365,37 +370,61 @@ app.post('/api/vault/files/bulk', requireSession, wrap(async (req, res) => {
 
 // ---------- theme ----------
 const DEFAULT_THEME = {
-  colors: { primary: '#7c3aed', secondary: '#4f46e5', accent: '#ec4899', background: '#1a1b26', surface: '#24283b', text: '#c0caf5' },
-  backgroundImage: null, backgroundSize: 'cover', backgroundPosition: 'center center',
+  colors: { primary: '#e11d48', secondary: '#9f1239', accent: '#f472b6', background: '#0a0609', surface: '#160b12', text: '#f5e6ec' },
+  background: null,
+  backgroundImage: null,
 };
-const isImageDataUrl = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(v);
+const isMedia = (mime) => /^(image|video)\//.test(mime || '');
+const clampNum = (v, min, max, d) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : d);
+function mediaFile(fileId) {
+  const meta = typeof fileId === 'string' ? db.files.get(fileId) : null;
+  if (!meta || !isMedia(meta.mimeType)) throw new HttpError(400, 'Pick an image, GIF or video from the vault');
+  return meta;
+}
 
 app.get('/api/vault/theme', requireSession, (req, res) => {
-  res.json({ theme: { ...DEFAULT_THEME, ...db.getSetting('vaultTheme', {}) }, stickers: db.stickers.list() });
+  const saved = db.getSetting('vaultTheme', {}) || {};
+  const theme = {
+    colors: { ...DEFAULT_THEME.colors, ...(saved.colors || {}) },
+    background: saved.background || null,
+    backgroundImage: saved.background ? null : saved.backgroundImage || null,
+  };
+  if (theme.background && !db.files.get(theme.background.fileId)) theme.background = null;
+  res.json({ theme, stickers: db.stickers.list() });
 });
 app.put('/api/vault/theme', requireSession, (req, res) => {
   const t = req.body || {};
+  const saved = db.getSetting('vaultTheme', {}) || {};
   const colors = {};
   for (const k of Object.keys(DEFAULT_THEME.colors)) {
     const v = t.colors?.[k];
-    colors[k] = typeof v === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : DEFAULT_THEME.colors[k];
+    colors[k] = typeof v === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : (saved.colors?.[k] || DEFAULT_THEME.colors[k]);
   }
-  if (t.backgroundImage && !isImageDataUrl(t.backgroundImage)) throw new HttpError(400, 'Background must be an image');
-  db.setSetting('vaultTheme', {
-    colors,
-    backgroundImage: t.backgroundImage || null,
-    backgroundSize: str(t.backgroundSize, 'backgroundSize', { max: 40 }) || 'cover',
-    backgroundPosition: str(t.backgroundPosition, 'backgroundPosition', { max: 40 }) || 'center center',
-  });
+  let background = saved.background || null;
+  if (t.background === null) background = null;
+  else if (t.background) {
+    const meta = mediaFile(t.background.fileId);
+    const fit = ['cover', 'contain', 'tile'].includes(t.background.fit) ? t.background.fit : 'cover';
+    background = {
+      fileId: meta.id, mimeType: meta.mimeType,
+      fit: fit === 'tile' && !meta.mimeType.startsWith('image/') ? 'cover' : fit,
+      position: str(t.background.position, 'position', { max: 40 }) || 'center center',
+      dim: clampNum(t.background.dim, 0, 0.9, 0),
+      blur: clampNum(t.background.blur, 0, 20, 0),
+    };
+  }
+  db.setSetting('vaultTheme', { colors, background, backgroundImage: background ? null : saved.backgroundImage || null });
   res.json({ ok: true });
 });
 app.post('/api/vault/stickers', requireSession, (req, res) => {
   const b = req.body || {};
-  if (!isImageDataUrl(b.imageData) || b.imageData.length > 3 * 1024 * 1024) throw new HttpError(400, 'Sticker must be an image under ~2 MB');
-  const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const meta = mediaFile(b.fileId);
   res.status(201).json(db.stickers.create({
-    id: crypto.randomUUID(), imageData: b.imageData,
-    x: num(b.x, 50), y: num(b.y, 50), width: num(b.width, 100), height: num(b.height, 100), zIndex: num(b.zIndex, 1),
+    id: crypto.randomUUID(), fileId: meta.id, mimeType: meta.mimeType,
+    x: clampNum(b.x, -10000, 100000, 50), y: clampNum(b.y, -10000, 100000, 50),
+    width: clampNum(b.width, 16, 4000, 150), height: clampNum(b.height, 16, 4000, 150),
+    rotation: clampNum(b.rotation, -360, 360, 0), opacity: clampNum(b.opacity, 0.1, 1, 1),
+    zIndex: clampNum(b.zIndex, 0, 100000, 10),
   }));
 });
 app.patch('/api/vault/stickers/:id', requireSession, (req, res) => { db.stickers.update(req.params.id, req.body || {}); res.json({ ok: true }); });

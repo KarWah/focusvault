@@ -1,46 +1,33 @@
 import React, {
   useCallback, useDeferredValue, useEffect, useMemo, useRef, useState,
 } from 'react';
+import '@fontsource-variable/inter';
+import '@fontsource/playfair-display/400-italic.css';
+import '@fontsource/playfair-display/500-italic.css';
+import {
+  Eye, EyeOff, Lock, LockKeyhole, Plus, Palette, SquareCheckBig, Search, LayoutGrid, List, X,
+  Upload, Monitor, TriangleAlert, SearchX, Flame, Trash2, Wallpaper, Sticker, Pencil, Download,
+  KeyRound, ArrowUpDown, Check, Maximize2,
+} from 'lucide-react';
 import api from '../../api';
 import FileBrowser from './FileBrowser';
 import FileViewer from './FileViewer';
-import ThemeCustomizer from './ThemeCustomizer';
+import ThemeCustomizer, { VIDEO_STICKER_WARN } from './ThemeCustomizer';
 import DraggableSticker from './DraggableSticker';
 import CustomFilePicker from './CustomFilePicker';
 import HiddenPinModal from './HiddenPinModal';
+import { ThemeBackground } from './ThemeMedia';
 import {
   ToastHost, DialogHost, toast, confirmDialog, promptDialog, isDialogOpen,
 } from './Dialogs';
-import { CATEGORIES, SORTS, DEFAULT_THEME, categoryOf, sortFiles } from './vaultUtils';
+import {
+  CATEGORIES, SORTS, DEFAULT_THEME, DEFAULT_BG, categoryOf, sortFiles, normalizeColors,
+  isThemeMedia, isVideoMime, aspectOf,
+} from './vaultUtils';
+import { CATEGORY_ICON } from './icons';
 import './FileVault.css';
 
-// ---------- icons ----------
-const Svg = ({ children, size = 20 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {children}
-  </svg>
-);
-const EyeIcon = () => <Svg><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></Svg>;
-const EyeOffIcon = () => (
-  <Svg>
-    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-    <line x1="1" y1="1" x2="23" y2="23" />
-  </Svg>
-);
-const LockIcon = () => <Svg><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></Svg>;
-const PlusIcon = () => <Svg size={22}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Svg>;
-const PaletteIcon = () => (
-  <Svg>
-    <circle cx="13.5" cy="6.5" r="1.2" /><circle cx="17.5" cy="10.5" r="1.2" /><circle cx="8.5" cy="7.5" r="1.2" /><circle cx="6.5" cy="12.5" r="1.2" />
-    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z" />
-  </Svg>
-);
-const CheckSquareIcon = () => <Svg><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></Svg>;
-const SearchIcon = () => <Svg size={18}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></Svg>;
-const GridIcon = () => <Svg size={18}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></Svg>;
-const ListIcon = () => <Svg size={18}><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></Svg>;
-
-const NARROW_QUERY = '(max-width: 768px)';
+const NARROW_QUERY = '(max-width: 760px)';
 const store = {
   get: (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
@@ -95,7 +82,12 @@ const FileVault = ({ onLock }) => {
   const [pinModal, setPinModal] = useState(null); // 'verify' | 'setup' | 'change'
   const [showPicker, setShowPicker] = useState(false);
   const [showImportMenu, setShowImportMenu] = useState(false);
-  const [showTheme, setShowTheme] = useState(false);
+  const [showTheme, setShowTheme] = useState(null); // null | initial tab
+  const [previewTheme, setPreviewTheme] = useState(null); // live draft from the customizer
+  const [selectedSticker, setSelectedSticker] = useState(null);
+  const [menu, setMenu] = useState(null); // { id, x, y } card menu
+  const [viewSheet, setViewSheet] = useState(false); // phone: sort / view options
+  const [searchOpen, setSearchOpen] = useState(false); // phone: search field
   const [dragOver, setDragOver] = useState(false);
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
 
@@ -163,7 +155,7 @@ const FileVault = ({ onLock }) => {
     api.vault.getTheme()
       .then((r) => {
         if (r?.theme) {
-          setTheme({ ...DEFAULT_THEME, ...r.theme, colors: { ...DEFAULT_THEME.colors, ...(r.theme.colors || {}) } });
+          setTheme({ ...DEFAULT_THEME, ...r.theme, colors: normalizeColors(r.theme.colors) });
         }
         setStickers(r?.stickers || []);
       })
@@ -200,7 +192,7 @@ const FileVault = ({ onLock }) => {
 
   // Latest values for stable callbacks
   const live = useRef({});
-  live.current = { files, filtered, selectMode, showHidden, viewerId, status };
+  live.current = { files, filtered, selectMode, showHidden, viewerId, status, narrow };
 
   // ---- selection ----
   const exitSelect = useCallback(() => {
@@ -342,7 +334,14 @@ const FileVault = ({ onLock }) => {
   };
 
   const fileActions = useRef();
-  fileActions.current = { rename: renameFile, hide: toggleHidden, delete: deleteFile };
+  fileActions.current = {
+    rename: renameFile,
+    hide: toggleHidden,
+    delete: deleteFile,
+    background: (file) => setAsBackground(file),
+    sticker: (file) => addStickers([file]),
+    open: (file) => setViewerId(file.id),
+  };
 
   const runFileAction = useCallback((file, action) => {
     const fn = fileActions.current[action];
@@ -350,6 +349,13 @@ const FileVault = ({ onLock }) => {
   }, []);
 
   const onItemAction = useCallback((id, action, e) => {
+    if (action === 'menu') {
+      const r = e?.target?.closest?.('[data-action]')?.getBoundingClientRect();
+      const x = e?.type === 'contextmenu' || !r ? e.clientX : r.right;
+      const y = e?.type === 'contextmenu' || !r ? e.clientY : r.bottom + 6;
+      setMenu({ id, x, y });
+      return;
+    }
     if (action === 'select') {
       setSelectMode(true);
       if (e?.shiftKey && anchorRef.current) selectRange(id);
@@ -551,8 +557,8 @@ const FileVault = ({ onLock }) => {
   // ---- theme & stickers ----
   const saveTheme = useCallback(async (t) => {
     try {
-      await api.vault.saveTheme(t);
-      setTheme(t);
+      await api.vault.saveTheme({ colors: t.colors, background: t.background ?? null });
+      setTheme((prev) => ({ ...prev, colors: t.colors, background: t.background ?? null, backgroundImage: t.background ? null : prev.backgroundImage }));
       toast('Theme saved', { type: 'success' });
       return true;
     } catch (e) {
@@ -561,39 +567,109 @@ const FileVault = ({ onLock }) => {
     }
   }, [handleError]);
 
-  const addSticker = useCallback(async (imageData) => {
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const stickersRef = useRef(stickers);
+  stickersRef.current = stickers;
+
+  const setAsBackground = useCallback(async (file) => {
+    if (!isThemeMedia(file)) return;
+    const t = themeRef.current;
+    const prev = t.background || {};
+    const video = isVideoMime(file.mimeType);
+    const background = {
+      ...DEFAULT_BG,
+      ...prev,
+      fit: video && prev.fit === 'tile' ? 'cover' : (prev.fit || DEFAULT_BG.fit),
+      fileId: file.id,
+      mimeType: file.mimeType,
+    };
     try {
-      const s = await api.vault.createSticker({
-        imageData,
-        x: 10 + Math.random() * 40,
-        y: 10 + Math.random() * 40,
-        width: 150,
-        height: 150,
-        zIndex: 10,
-      });
-      setStickers((prev) => [...prev, s]);
+      await api.vault.saveTheme({ colors: t.colors, background });
+      setTheme((p) => ({ ...p, background, backgroundImage: null }));
+      toast('Background set. Fine-tune it under Theme.', { type: 'success' });
     } catch (e) {
-      if (e.status === 401) { onLockRef.current(); return; }
-      throw e;
+      handleError(e, 'Could not set background');
     }
+  }, [handleError]);
+
+  const addStickers = useCallback(async (list) => {
+    const media = list.filter(isThemeMedia);
+    if (!media.length) return;
+    let z = stickersRef.current.reduce((m, s) => Math.max(m, s.zIndex || 10), 10);
+    const added = [];
+    for (const [i, file] of media.entries()) {
+      try {
+        const ratio = await aspectOf(file);
+        const width = Math.round(ratio > 1 ? 180 / ratio : 180);
+        z += 1;
+        const s = await api.vault.createSticker({
+          fileId: file.id,
+          x: 30 + ((i * 7) % 30) + Math.random() * 8,
+          y: 22 + ((i * 9) % 30) + Math.random() * 8,
+          width,
+          height: Math.round(width * ratio),
+          rotation: Math.round((Math.random() - 0.5) * 12),
+          opacity: 1,
+          zIndex: z,
+        });
+        added.push({ mimeType: file.mimeType, ...s });
+      } catch (e) {
+        if (e.status === 401) { onLockRef.current(); return; }
+        toast(`${file.name}: ${e.message}`, { type: 'error' });
+      }
+    }
+    if (!added.length) return;
+    const all = [...stickersRef.current, ...added];
+    setStickers(all);
+    const videos = all.filter((s) => isVideoMime(s.mimeType)).length;
+    if (videos > VIDEO_STICKER_WARN) {
+      toast(`${videos} video stickers are playing. More than ${VIDEO_STICKER_WARN} can slow the vault down.`, { type: 'error' });
+    } else {
+      toast(added.length > 1 ? `Added ${added.length} stickers` : 'Sticker added', { type: 'success' });
+    }
+    if (live.current.narrow) toast('Stickers show on larger screens', { type: 'info' });
+    else setSelectedSticker(added[added.length - 1].id);
   }, []);
 
   const updateSticker = useCallback((id, changes) => {
     setStickers((prev) => prev.map((s) => (s.id === id ? { ...s, ...changes } : s)));
-    api.vault.updateSticker(id, changes).catch((e) => handleError(e, 'Could not move sticker'));
+    api.vault.updateSticker(id, changes).catch((e) => handleError(e, 'Could not update sticker'));
   }, [handleError]);
 
   const deleteSticker = useCallback((id) => {
     setStickers((prev) => prev.filter((s) => s.id !== id));
+    setSelectedSticker((cur) => (cur === id ? null : cur));
     api.vault.removeSticker(id).catch((e) => handleError(e, 'Could not remove sticker'));
   }, [handleError]);
 
+  const frontSticker = useCallback((id) => {
+    const top = stickersRef.current.reduce((m, s) => Math.max(m, s.zIndex || 10), 10);
+    const cur = stickersRef.current.find((s) => s.id === id);
+    if (!cur || (cur.zIndex || 10) >= top && stickersRef.current.filter((s) => (s.zIndex || 10) === top).length === 1) return;
+    updateSticker(id, { zIndex: top + 1 });
+  }, [updateSticker]);
+
   const clearStickers = useCallback(() => {
     setStickers([]);
+    setSelectedSticker(null);
     api.vault.clearStickers().catch((e) => handleError(e, 'Could not remove stickers'));
   }, [handleError]);
 
-  const closeTheme = useCallback(() => setShowTheme(false), []);
+  const closeTheme = useCallback(() => setShowTheme(null), []);
+
+  // Escape / click elsewhere deselects a sticker
+  useEffect(() => {
+    if (!selectedSticker) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); setSelectedSticker(null); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+        deleteSticker(selectedSticker);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [selectedSticker, deleteSticker]);
 
   // ---- lock ----
   const lock = async () => {
@@ -602,7 +678,7 @@ const FileVault = ({ onLock }) => {
   };
 
   // ---- vault-level keyboard (Ctrl+Shift+L is handled by App) ----
-  const overlayOpen = !!(viewerId || pinModal || showTheme || showPicker || showImportMenu);
+  const overlayOpen = !!(viewerId || pinModal || showTheme || showPicker || showImportMenu || menu || viewSheet);
   useEffect(() => {
     if (overlayOpen) return undefined;
     const onKey = (e) => {
@@ -610,10 +686,12 @@ const FileVault = ({ onLock }) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
       if (e.key === 'Escape') {
         if (e.target === searchRef.current && searchRef.current.value) { setSearch(''); return; }
+        if (e.target === searchRef.current) { searchRef.current.blur(); setSearchOpen(false); return; }
         if (live.current.selectMode) exitSelect();
       } else if (!typing && e.key === '/' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        searchRef.current?.focus();
+        setSearchOpen(true);
+        setTimeout(() => searchRef.current?.focus(), 0);
       } else if (!typing && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'a') {
         e.preventDefault();
         setSelectMode(true);
@@ -625,8 +703,9 @@ const FileVault = ({ onLock }) => {
   }, [overlayOpen, exitSelect]);
 
   // ---- theme → CSS variables (scoped to the vault root) ----
+  const shown = previewTheme || theme;
   const rootStyle = useMemo(() => {
-    const c = theme.colors || DEFAULT_THEME.colors;
+    const c = shown.colors || DEFAULT_THEME.colors;
     return {
       '--v-primary': c.primary,
       '--v-secondary': c.secondary,
@@ -635,15 +714,17 @@ const FileVault = ({ onLock }) => {
       '--v-surface-solid': c.surface,
       '--v-text': c.text,
     };
-  }, [theme.colors]);
+  }, [shown.colors]);
+  const hasBg = !!(shown.background?.fileId || shown.backgroundImage);
 
-  const bgStyle = useMemo(() => (theme.backgroundImage ? {
-    backgroundImage: `url(${theme.backgroundImage})`,
-    backgroundSize: theme.backgroundSize || 'cover',
-    backgroundPosition: theme.backgroundPosition || 'center center',
-  } : null), [theme.backgroundImage, theme.backgroundSize, theme.backgroundPosition]);
+  // Pointer-down on empty space deselects the active sticker.
+  const onRootPointerDown = useCallback(() => setSelectedSticker(null), []);
+  const onPreview = useCallback((t) => setPreviewTheme(t), []);
 
   const activeCat = CATEGORIES.find((c) => c.key === category);
+  const menuFile = menu ? files.find((f) => f.id === menu.id) : null;
+  const selectedMedia = selectedFiles.filter(isThemeMedia);
+  const total = counts.all || 0;
 
   // ---- content area ----
   let content;
@@ -651,38 +732,39 @@ const FileVault = ({ onLock }) => {
     content = (
       <div className="vlt-state">
         <div className="vlt-spinner" />
-        <p>Opening vault…</p>
+        <p>Opening the vault…</p>
       </div>
     );
   } else if (loadState === 'error') {
     content = (
       <div className="vlt-state">
-        <span className="vlt-state-icon">⚠️</span>
+        <span className="vlt-state-icon"><TriangleAlert /></span>
+        <h3>Couldn’t open the vault</h3>
         <p>{loadError}</p>
-        <button className="vlt-btn primary" onClick={() => { setLoadState('loading'); loadFiles(showHidden); }}>Retry</button>
+        <button className="vlt-btn primary" onClick={() => { setLoadState('loading'); loadFiles(showHidden); }}>Try again</button>
       </div>
     );
   } else if (visibleBase.length === 0) {
     content = (
       <div className="vlt-state">
-        <span className="vlt-state-icon">🗃️</span>
-        <h3>{showHidden ? 'No private files' : 'Your vault is empty'}</h3>
+        <span className="vlt-state-icon">{showHidden ? <LockKeyhole /> : <Flame />}</span>
+        <h3>{showHidden ? 'Nothing private yet' : 'Your vault awaits'}</h3>
         <p>
           {showHidden
-            ? 'Hide files to keep them here.'
-            : narrow ? 'Add photos, videos or documents from your phone.' : 'Import files or drop them anywhere in this window.'}
+            ? 'Hide files to keep them behind your PIN.'
+            : narrow ? 'Add photos, videos or anything else from your phone.' : 'Import files, or drop them anywhere in this window.'}
         </p>
-        {!showHidden && <button className="vlt-btn primary" onClick={openImport}>+ Import files</button>}
+        {!showHidden && <button className="vlt-btn primary" onClick={openImport}><Plus />Import files</button>}
       </div>
     );
   } else if (filtered.length === 0) {
     content = (
       <div className="vlt-state">
-        <span className="vlt-state-icon">🔍</span>
+        <span className="vlt-state-icon"><SearchX /></span>
         <h3>No matches</h3>
         <p>
           {search.trim() ? `Nothing named “${search.trim()}”` : 'Nothing here'}
-          {category !== 'all' && ` in ${activeCat?.label}`}.
+          {category !== 'all' && ` in ${activeCat?.label.toLowerCase()}`}.
         </p>
         <button className="vlt-btn" onClick={() => { setSearch(''); setCategory('all'); }}>Clear filters</button>
       </div>
@@ -702,132 +784,158 @@ const FileVault = ({ onLock }) => {
     );
   }
 
+  const searchBox = (
+    <label className={`vlt-search${searchOpen || search ? ' open' : ''}`}>
+      <Search />
+      <input
+        ref={searchRef}
+        type="search"
+        placeholder={`Search ${category !== 'all' && activeCat ? activeCat.label.toLowerCase() : 'the vault'}…`}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        onBlur={() => !search && setSearchOpen(false)}
+        aria-label="Search files"
+        enterKeyHint="search"
+      />
+      {search && (
+        <button className="vlt-search-clear" onClick={() => setSearch('')} aria-label="Clear search"><X /></button>
+      )}
+    </label>
+  );
+
   return (
     <div
-      className={`vlt-root${selectMode ? ' is-selecting' : ''}${bgStyle ? ' has-bg' : ''}`}
+      className={`vlt-root${selectMode ? ' is-selecting' : ''}${hasBg ? ' has-bg' : ''}${showHidden ? ' is-private' : ''}`}
       style={rootStyle}
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
+      onPointerDown={selectedSticker ? onRootPointerDown : undefined}
     >
-      {bgStyle && <div className="vlt-bg" style={bgStyle} aria-hidden="true" />}
+      <ThemeBackground
+        background={shown.background}
+        legacyImage={shown.background ? null : shown.backgroundImage}
+        legacySize={theme.backgroundSize}
+        legacyPosition={theme.backgroundPosition}
+      />
+      <div className="vlt-ambient" aria-hidden="true" />
 
-      {/* ---------- sidebar (desktop) ---------- */}
-      <aside className="vlt-sidebar">
+      {/* ---------- rail (desktop) ---------- */}
+      <aside className="vlt-rail">
         <div className="vlt-brand">
-          <span className="vlt-brand-mark"><LockIcon /></span>
-          <span>Vault</span>
+          <span className="vlt-brand-mark"><Flame /></span>
+          <span className="vlt-brand-word">Vault</span>
         </div>
         <nav className="vlt-cats" aria-label="Categories">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c.key}
-              className={`vlt-cat${category === c.key ? ' active' : ''}`}
-              onClick={() => setCategory(c.key)}
-            >
-              <span className="vlt-cat-icon" aria-hidden="true">{c.icon}</span>
-              <span className="vlt-cat-label">{c.key === 'all' ? 'All files' : c.label}</span>
-              <span className="vlt-cat-count">{counts[c.key] || 0}</span>
-            </button>
-          ))}
+          <span className="vlt-rail-label">Collection</span>
+          {CATEGORIES.map((c) => {
+            const Icon = CATEGORY_ICON[c.key];
+            const n = counts[c.key] || 0;
+            if (c.key !== 'all' && !n && category !== c.key) return null;
+            return (
+              <button
+                key={c.key}
+                className={`vlt-cat${category === c.key ? ' active' : ''}`}
+                onClick={() => setCategory(c.key)}
+                title={c.label}
+              >
+                <Icon className="vlt-cat-icon" />
+                <span className="vlt-cat-label">{c.label}</span>
+                <span className="vlt-cat-count">{n}</span>
+              </button>
+            );
+          })}
         </nav>
-        <div className="vlt-sidebar-footer">
-          <button className={`vlt-side-btn${showHidden ? ' active' : ''}`} onClick={togglePrivate}>
-            {showHidden ? <EyeIcon /> : <EyeOffIcon />}
-            <span>{showHidden ? 'Hide private files' : 'Private files'}</span>
+        <div className="vlt-rail-foot">
+          <button className={`vlt-side-btn${showHidden ? ' active' : ''}`} onClick={togglePrivate} title={showHidden ? 'Leave private files' : 'Private files'}>
+            {showHidden ? <Eye /> : <EyeOff />}
+            <span>{showHidden ? 'Leave private' : 'Private'}</span>
             {!showHidden && hiddenCount > 0 && <span className="vlt-pill">{hiddenCount}</span>}
           </button>
-          <button className="vlt-side-btn" onClick={() => setShowTheme(true)}>
-            <PaletteIcon /><span>Customize</span>
+          <button className="vlt-side-btn" onClick={() => setShowTheme('mood')} title="Theme">
+            <Palette /><span>Theme</span>
           </button>
-          <button className="vlt-side-btn lock" onClick={lock}>
-            <LockIcon /><span>Lock vault</span>
+          <button className="vlt-side-btn lock" onClick={lock} title="Lock vault (Ctrl+Shift+L)">
+            <Lock /><span>Lock</span><kbd>Ctrl ⇧ L</kbd>
           </button>
         </div>
       </aside>
 
       {/* ---------- main ---------- */}
       <main className="vlt-main">
-        <header className="vlt-toolbar">
-          <div className="vlt-mobile-title">
-            <span className="vlt-brand-mark"><LockIcon /></span>
-            <span>{showHidden ? 'Private' : 'Vault'}</span>
+        <header className="vlt-top">
+          <div className="vlt-heading">
+            <span className="vlt-kicker">{showHidden ? <><LockKeyhole /> Private collection</> : 'Your collection'}</span>
+            <h1>{category === 'all' ? (showHidden ? 'Private' : 'Everything') : activeCat?.label}</h1>
+            <span className="vlt-sub">{filtered.length === total ? `${total} ${total === 1 ? 'piece' : 'pieces'}` : `${filtered.length} of ${total}`}</span>
           </div>
 
-          <label className="vlt-search">
-            <SearchIcon />
-            <input
-              ref={searchRef}
-              type="search"
-              placeholder={`Search ${category !== 'all' && activeCat ? activeCat.label.toLowerCase() : 'files'}…`}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search files"
-              enterKeyHint="search"
-            />
-            {search && (
-              <button className="vlt-search-clear" onClick={() => setSearch('')} aria-label="Clear search">×</button>
-            )}
-          </label>
+          <div className="vlt-phone-brand">
+            <span className="vlt-brand-word">{showHidden ? 'Private' : 'Vault'}</span>
+            {showHidden && <LockKeyhole className="vlt-phone-lock" />}
+          </div>
 
           <div className="vlt-tools">
-            <select
-              className="vlt-sort"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              aria-label="Sort files"
-            >
-              {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-            </select>
-            <div className="vlt-seg" role="group" aria-label="View">
-              <button className={viewMode === 'grid' ? 'active' : ''} onClick={() => setViewMode('grid')} aria-label="Grid view" title="Grid view"><GridIcon /></button>
-              <button className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')} aria-label="List view" title="List view"><ListIcon /></button>
+            {searchBox}
+            <button className="vlt-icon-btn vlt-phone-only" onClick={() => { setSearchOpen(true); setTimeout(() => searchRef.current?.focus(), 0); }} aria-label="Search">
+              <Search />
+            </button>
+            <button className="vlt-icon-btn vlt-phone-only" onClick={() => setViewSheet(true)} aria-label="Sort and view">
+              <ArrowUpDown />
+            </button>
+            <label className="vlt-sort vlt-desktop-only" title="Sort">
+              <ArrowUpDown />
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sort files">
+                {SORTS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+              </select>
+            </label>
+            <div className="vlt-seg vlt-desktop-only" role="group" aria-label="View">
+              <button className={viewMode === 'grid' ? 'active' : ''} onClick={() => setViewMode('grid')} aria-label="Grid view" title="Grid view"><LayoutGrid /></button>
+              <button className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')} aria-label="List view" title="List view"><List /></button>
             </div>
             <button
-              className={`vlt-tool-btn vlt-desktop-only${selectMode ? ' active' : ''}`}
+              className={`vlt-btn ghost vlt-desktop-only${selectMode ? ' active' : ''}`}
               onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
               title="Select files (Ctrl+A selects all)"
+              disabled={!filtered.length && !selectMode}
             >
-              <CheckSquareIcon /><span>Select</span>
-            </button>
-            <button
-              className={`vlt-tool-btn vlt-desktop-only vlt-eye${showHidden ? ' active' : ''}`}
-              onClick={togglePrivate}
-              title={showHidden ? 'Hide private files' : 'Show private files'}
-              aria-label={showHidden ? 'Hide private files' : 'Show private files'}
-            >
-              {showHidden ? <EyeIcon /> : <EyeOffIcon />}
-              {!showHidden && hiddenCount > 0 && <span className="vlt-badge">{hiddenCount}</span>}
+              <SquareCheckBig /><span>Select</span>
             </button>
             <button className="vlt-btn primary vlt-desktop-only" onClick={openImport} disabled={!!upload}>
-              <PlusIcon /><span>Import</span>
+              <Plus /><span>Import</span>
             </button>
           </div>
         </header>
 
-        {/* category chips (narrow screens) */}
+        {/* category chips (phone) */}
         <div className="vlt-chips" role="tablist" aria-label="Categories">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c.key}
-              role="tab"
-              aria-selected={category === c.key}
-              className={`vlt-chip${category === c.key ? ' active' : ''}`}
-              onClick={() => setCategory(c.key)}
-            >
-              <span aria-hidden="true">{c.icon}</span>
-              <span>{c.label}</span>
-              <span className="vlt-chip-count">{counts[c.key] || 0}</span>
-            </button>
-          ))}
+          {CATEGORIES.map((c) => {
+            const Icon = CATEGORY_ICON[c.key];
+            const n = counts[c.key] || 0;
+            if (c.key !== 'all' && !n && category !== c.key) return null;
+            return (
+              <button
+                key={c.key}
+                role="tab"
+                aria-selected={category === c.key}
+                className={`vlt-chip${category === c.key ? ' active' : ''}`}
+                onClick={() => setCategory(c.key)}
+              >
+                <Icon />
+                <span>{c.key === 'all' ? 'All' : c.label}</span>
+                <span className="vlt-chip-count">{n}</span>
+              </button>
+            );
+          })}
         </div>
 
         {showHidden && (
           <div className="vlt-banner">
-            <span>🔒 Showing private files</span>
-            <button onClick={() => setPinModal('change')}>Change PIN</button>
-            <button onClick={togglePrivate}>Done</button>
+            <LockKeyhole className="vlt-banner-icon" />
+            <span className="vlt-banner-text"><strong>Private files</strong><small>Only visible with your PIN</small></span>
+            <button onClick={() => setPinModal('change')}><KeyRound /><span>Change PIN</span></button>
+            <button className="done" onClick={togglePrivate}>Done</button>
           </div>
         )}
 
@@ -835,19 +943,29 @@ const FileVault = ({ onLock }) => {
 
         {selectMode && (
           <div className="vlt-selbar" role="toolbar" aria-label="Selection">
-            <button className="vlt-sel-close" onClick={exitSelect} aria-label="Cancel selection">✕</button>
-            <span className="vlt-sel-count">{selectedIds.size ? `${selectedIds.size} selected` : 'Select files'}</span>
+            <button className="vlt-sel-close" onClick={exitSelect} aria-label="Cancel selection"><X /></button>
+            <span className="vlt-sel-count">{selectedIds.size ? <><b>{selectedIds.size}</b> selected</> : 'Select files'}</span>
             <button className="vlt-sel-btn" onClick={selectAllVisible} disabled={!filtered.length}>
-              {allVisibleSelected ? 'None' : 'All'}
+              <Check /><span>{allVisibleSelected ? 'None' : 'All'}</span>
             </button>
+            {selectedMedia.length === 1 && selectedFiles.length === 1 && (
+              <button className="vlt-sel-btn" onClick={() => { setAsBackground(selectedMedia[0]); exitSelect(); }} disabled={bulkBusy} title="Set as background">
+                <Wallpaper /><span>Background</span>
+              </button>
+            )}
+            {selectedMedia.length > 0 && selectedMedia.length <= 12 && (
+              <button className="vlt-sel-btn" onClick={() => { addStickers(selectedMedia); exitSelect(); }} disabled={bulkBusy} title="Add as stickers">
+                <Sticker /><span>{selectedMedia.length > 1 ? 'Stickers' : 'Sticker'}</span>
+              </button>
+            )}
             {anySelectedPublic && (
-              <button className="vlt-sel-btn" onClick={() => runBulk('hide')} disabled={bulkBusy}>🙈 <span>Hide</span></button>
+              <button className="vlt-sel-btn" onClick={() => runBulk('hide')} disabled={bulkBusy} title="Make private"><EyeOff /><span>Hide</span></button>
             )}
             {showHidden && anySelectedHidden && (
-              <button className="vlt-sel-btn" onClick={() => runBulk('unhide')} disabled={bulkBusy}>👁 <span>Unhide</span></button>
+              <button className="vlt-sel-btn" onClick={() => runBulk('unhide')} disabled={bulkBusy} title="Make public"><Eye /><span>Unhide</span></button>
             )}
-            <button className="vlt-sel-btn danger" onClick={() => runBulk('delete')} disabled={bulkBusy || !selectedIds.size}>
-              🗑 <span>Delete</span>
+            <button className="vlt-sel-btn danger" onClick={() => runBulk('delete')} disabled={bulkBusy || !selectedIds.size} title="Delete">
+              <Trash2 /><span>Delete</span>
             </button>
           </div>
         )}
@@ -855,39 +973,47 @@ const FileVault = ({ onLock }) => {
         <div className="vlt-content">{content}</div>
       </main>
 
-      {/* ---------- bottom nav (narrow screens) ---------- */}
+      {/* ---------- bottom tab bar (phone) ---------- */}
       {!selectMode && (
-        <nav className="vlt-bottom-nav" aria-label="Vault">
+        <nav className="vlt-tabbar" aria-label="Vault">
           <button className={showHidden ? 'active' : ''} onClick={togglePrivate}>
-            <span className="vlt-nav-icon">
-              {showHidden ? <EyeIcon /> : <EyeOffIcon />}
+            <span className="vlt-tab-icon">
+              {showHidden ? <Eye /> : <EyeOff />}
               {!showHidden && hiddenCount > 0 && <span className="vlt-badge">{hiddenCount}</span>}
             </span>
             <span>Private</span>
           </button>
           <button onClick={() => setSelectMode(true)} disabled={!filtered.length}>
-            <span className="vlt-nav-icon"><CheckSquareIcon /></span>
+            <span className="vlt-tab-icon"><SquareCheckBig /></span>
             <span>Select</span>
           </button>
-          <button className="vlt-nav-import" onClick={openImport} disabled={!!upload} aria-label="Import files">
-            <span className="vlt-nav-icon"><PlusIcon /></span>
+          <button className="vlt-tab-import" onClick={openImport} disabled={!!upload} aria-label="Import files">
+            <span className="vlt-tab-icon"><Plus /></span>
           </button>
-          <button onClick={() => setShowTheme(true)}>
-            <span className="vlt-nav-icon"><PaletteIcon /></span>
+          <button onClick={() => setShowTheme('mood')}>
+            <span className="vlt-tab-icon"><Palette /></span>
             <span>Theme</span>
           </button>
           <button onClick={lock}>
-            <span className="vlt-nav-icon"><LockIcon /></span>
+            <span className="vlt-tab-icon"><Lock /></span>
             <span>Lock</span>
           </button>
         </nav>
       )}
 
-      {/* ---------- stickers (hidden on narrow screens) ---------- */}
+      {/* ---------- stickers (hidden on phones so they never cover files) ---------- */}
       {!narrow && stickers.length > 0 && (
         <div className="vlt-stickers">
           {stickers.map((s) => (
-            <DraggableSticker key={s.id} sticker={s} onUpdate={updateSticker} onDelete={deleteSticker} />
+            <DraggableSticker
+              key={s.id}
+              sticker={s}
+              selected={selectedSticker === s.id}
+              onSelect={setSelectedSticker}
+              onUpdate={updateSticker}
+              onDelete={deleteSticker}
+              onFront={frontSticker}
+            />
           ))}
         </div>
       )}
@@ -895,26 +1021,50 @@ const FileVault = ({ onLock }) => {
       {dragOver && (
         <div className="vlt-drop" aria-hidden="true">
           <div className="vlt-drop-inner">
-            <PlusIcon />
-            <span>Drop to add to the vault</span>
+            <Upload />
+            <strong>Drop to add to the vault</strong>
+            <span>Encrypted the moment it lands</span>
           </div>
         </div>
       )}
 
+      {menuFile && (
+        <CardMenu
+          file={menuFile}
+          x={menu.x}
+          y={menu.y}
+          narrow={narrow}
+          onClose={() => setMenu(null)}
+          onAction={(action) => { setMenu(null); runFileAction(menuFile, action); }}
+          onSelect={() => { setMenu(null); onItemAction(menuFile.id, 'select'); }}
+        />
+      )}
+
       {showImportMenu && (
-        <div className="vlt-sheet-overlay" onPointerDown={(e) => e.target === e.currentTarget && setShowImportMenu(false)}>
-          <div className="vlt-sheet" role="menu">
-            <button role="menuitem" onClick={() => { setShowImportMenu(false); fileInputRef.current?.click(); }}>
-              <span className="vlt-sheet-icon">⤒</span>
-              <span><strong>Upload files…</strong><small>Use the system file dialog</small></span>
-            </button>
-            <button role="menuitem" onClick={() => { setShowImportMenu(false); setShowPicker(true); }}>
-              <span className="vlt-sheet-icon">🖥️</span>
-              <span><strong>Browse this PC…</strong><small>Pick many files with previews</small></span>
-            </button>
-            <button className="vlt-sheet-cancel" onClick={() => setShowImportMenu(false)}>Cancel</button>
+        <Sheet onClose={() => setShowImportMenu(false)} title="Add to the vault">
+          <button role="menuitem" className="vlt-sheet-item" onClick={() => { setShowImportMenu(false); fileInputRef.current?.click(); }}>
+            <span className="vlt-sheet-icon"><Upload /></span>
+            <span><strong>Upload files</strong><small>Use the system file dialog</small></span>
+          </button>
+          <button role="menuitem" className="vlt-sheet-item" onClick={() => { setShowImportMenu(false); setShowPicker(true); }}>
+            <span className="vlt-sheet-icon"><Monitor /></span>
+            <span><strong>Browse this PC</strong><small>Pick many files with previews</small></span>
+          </button>
+        </Sheet>
+      )}
+
+      {viewSheet && (
+        <Sheet onClose={() => setViewSheet(false)} title="Sort & view">
+          <div className="vlt-sheet-seg" role="group" aria-label="View">
+            <button className={viewMode === 'grid' ? 'active' : ''} onClick={() => setViewMode('grid')}><LayoutGrid />Grid</button>
+            <button className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><List />List</button>
           </div>
-        </div>
+          {SORTS.map((o) => (
+            <button key={o.key} role="menuitemradio" aria-checked={sortBy === o.key} className={`vlt-sheet-item compact${sortBy === o.key ? ' active' : ''}`} onClick={() => { setSortBy(o.key); setViewSheet(false); }}>
+              <span>{o.label}</span>{sortBy === o.key && <Check />}
+            </button>
+          ))}
+        </Sheet>
       )}
 
       {viewerIndex !== -1 && (
@@ -932,12 +1082,18 @@ const FileVault = ({ onLock }) => {
         <ThemeCustomizer
           theme={theme}
           stickers={stickers}
+          isLocal={isLocal}
+          hiddenUnlocked={status.hiddenUnlocked}
           stickersVisible={!narrow}
+          initialTab={showTheme}
+          onPreview={onPreview}
           onSave={saveTheme}
           onClose={closeTheme}
-          onStickerAdd={addSticker}
+          onStickersAdd={addStickers}
+          onStickerUpdate={updateSticker}
           onStickerDelete={deleteSticker}
           onStickersClear={clearStickers}
+          onSessionExpired={sessionExpired}
         />
       )}
 
@@ -965,5 +1121,76 @@ const FileVault = ({ onLock }) => {
     </div>
   );
 };
+
+// Bottom sheet on phones, centred card on desktop.
+function Sheet({ title, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+  return (
+    <div className="vlt-sheet-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="vlt-sheet" role="menu" aria-label={title}>
+        <span className="vlt-sheet-grabber" aria-hidden="true" />
+        {title && <h3 className="vlt-sheet-title">{title}</h3>}
+        {children}
+        <button className="vlt-sheet-cancel" onClick={onClose}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// Context menu for a card: popover at the pointer on desktop, bottom sheet on phones.
+function CardMenu({ file, x, y, narrow, onClose, onAction, onSelect }) {
+  const ref = useRef(null);
+  const [pos, setPos] = useState({ left: x, top: y, ready: false });
+  const media = isThemeMedia(file);
+
+  useEffect(() => {
+    if (narrow || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    const left = Math.max(8, Math.min(x - (x > window.innerWidth / 2 ? r.width : 0), window.innerWidth - r.width - 8));
+    const top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8));
+    setPos({ left, top, ready: true });
+  }, [x, y, narrow]);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', onClose);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onClose); };
+  }, [onClose]);
+
+  const items = (
+    <>
+      <button role="menuitem" onClick={() => onAction('open')}><Maximize2 />Open</button>
+      {media && <button role="menuitem" onClick={() => onAction('background')}><Wallpaper />Set as background</button>}
+      {media && <button role="menuitem" onClick={() => onAction('sticker')}><Sticker />Add as sticker</button>}
+      <span className="vlt-menu-sep" />
+      <a role="menuitem" href={api.vault.contentUrl(file.id, { download: true })} download={file.name} onClick={onClose}><Download />Download</a>
+      <button role="menuitem" onClick={() => onAction('rename')}><Pencil />Rename</button>
+      <button role="menuitem" onClick={() => onAction('hide')}>{file.hidden ? <Eye /> : <EyeOff />}{file.hidden ? 'Make public' : 'Make private'}</button>
+      <button role="menuitem" onClick={onSelect}><SquareCheckBig />Select</button>
+      <span className="vlt-menu-sep" />
+      <button role="menuitem" className="danger" onClick={() => onAction('delete')}><Trash2 />Delete</button>
+    </>
+  );
+
+  return (
+    <div className="vlt-menu-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()} onContextMenu={(e) => { e.preventDefault(); onClose(); }}>
+      <div
+        ref={ref}
+        className={`vlt-menu${narrow ? ' as-sheet' : ''}`}
+        role="menu"
+        aria-label={file.name}
+        style={narrow ? undefined : { left: pos.left, top: pos.top, visibility: pos.ready ? 'visible' : 'hidden' }}
+      >
+        <div className="vlt-menu-title" title={file.name}>{file.name}</div>
+        {items}
+      </div>
+    </div>
+  );
+}
 
 export default FileVault;
