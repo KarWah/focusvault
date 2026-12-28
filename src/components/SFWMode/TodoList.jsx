@@ -19,6 +19,7 @@ import Toast from '../common/Toast';
 import useLongPress from './useLongPress';
 import useMedia from './useMedia';
 import { toISODate, toHHMM, addDays, CATEGORIES, cap, byDue, dueLabel, parseISODate } from './taskUtils';
+import { useBackLayer } from '../../backStack';
 import './TodoList.css';
 
 const POLL_MS = 60000;
@@ -433,6 +434,8 @@ const TodoList = ({ onVaultRequest }) => {
     if (mainRef.current) mainRef.current.scrollTop = 0;
   }, []);
   const goToday = useCallback(() => setSelectedDate(now.date), [now.date]);
+  // Back from any other tab returns to Today; Back on Today leaves the app.
+  useBackLayer(view !== 'today', () => go('today'));
 
   // Default due date for "+" (phone FAB / keyboard) depends on the view.
   const newTask = useCallback(() => {
