@@ -1,15 +1,19 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import Calendar from 'react-calendar';
+import {
+  Sun, CalendarDays, Inbox, CircleCheck, CalendarRange, Settings, Plus, ListChecks, RotateCw,
+} from 'lucide-react';
 import { api } from '../../api';
-import TaskManager from './TaskManager';
+import TaskViews, { viewTitle } from './TaskViews';
 import TaskStats from './TaskStats';
 import TaskForm from './TaskForm';
 import CalendarModal from './CalendarModal';
 import NotificationSettings from './NotificationSettings';
+import MiniCalendar from './MiniCalendar';
+import DayAgenda from './DayAgenda';
 import Toast from '../common/Toast';
 import useLongPress from './useLongPress';
-import { toISODate, toHHMM, parseISODate, EVENT_TYPES, PRIORITY_RANK } from './taskUtils';
-import 'react-calendar/dist/Calendar.css';
+import useMedia from './useMedia';
+import { toISODate, toHHMM, addDays, CATEGORIES, cap, byDue } from './taskUtils';
 import './TodoList.css';
 
 const POLL_MS = 60000;
@@ -37,26 +41,43 @@ function reconcile(prev, next) {
 }
 
 const replaceById = (list, item) => list.map((x) => (x.id === item.id ? item : x));
+const byTime = (a, b) => (a.notifyTime || '').localeCompare(b.notifyTime || '');
 
-const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-const shortDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const eventIcon = (type) => (EVENT_TYPES.find((t) => t.value === type) || EVENT_TYPES[0]).icon;
+const NAV = [
+  { id: 'today', label: 'Today', Icon: Sun },
+  { id: 'upcoming', label: 'Upcoming', Icon: CalendarDays },
+  { id: 'all', label: 'All tasks', Icon: Inbox },
+  { id: 'completed', label: 'Completed', Icon: CircleCheck },
+];
+const TABS = [
+  { id: 'today', label: 'Today', Icon: Sun },
+  { id: 'upcoming', label: 'Upcoming', Icon: CalendarDays },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarRange },
+  { id: 'all', label: 'Tasks', Icon: Inbox },
+  { id: 'settings', label: 'Settings', Icon: Settings },
+];
+const navIcon = { size: 18, strokeWidth: 1.75, 'aria-hidden': true };
 
 let toastSeq = 0;
 
 const TodoList = ({ onVaultRequest }) => {
+  const isPhone = useMedia('(max-width: 760px)');
+  const isWide = useMedia('(min-width: 1180px)');
+
   const [todos, setTodos] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [now, setNow] = useState(currentNow);
+  const [view, setView] = useState('today');
   const [selectedDate, setSelectedDate] = useState(() => toISODate(new Date()));
-  const [calendarOpen, setCalendarOpen] = useState(false); // phones only
-  const [taskForm, setTaskForm] = useState(null); // null | { todo?, dueDate? }
+  const [taskForm, setTaskForm] = useState(null); // null | { todo? , initial? }
   const [noteForm, setNoteForm] = useState(null); // null | { event?, date }
-  const [showSettings, setShowSettings] = useState(false);
   const [toast, setToast] = useState(null);
+  const [scrolled, setScrolled] = useState(false);
 
+  const quickRef = useRef(null);
+  const mainRef = useRef(null);
   // Deferred delete (for undo): { kind:'todo'|'event', item, toastId }
   const pendingDelete = useRef(null);
   const brandPress = useLongPress(() => onVaultRequest && onVaultRequest(), 700);
@@ -184,6 +205,19 @@ const TodoList = ({ onVaultRequest }) => {
     }
   }, []);
 
+  const quickCreate = useCallback(
+    async (data) => {
+      try {
+        const created = await api.todos.create(data);
+        setTodos((prev) => [...prev, created]);
+      } catch (err) {
+        showError("Couldn't add task", err);
+        throw err;
+      }
+    },
+    [showError]
+  );
+
   const toggleTask = useCallback(
     async (todo) => {
       const completed = !todo.completed;
@@ -201,9 +235,14 @@ const TodoList = ({ onVaultRequest }) => {
 
   const deleteTask = useCallback((todo) => scheduleDelete('todo', todo, 'Task'), [scheduleDelete]);
   const editTask = useCallback((todo) => setTaskForm({ todo }), []);
-  const addTask = useCallback((dueDate) => setTaskForm({ dueDate: dueDate || '' }), []);
+  const addTask = useCallback((dueDate) => setTaskForm({ initial: { dueDate: dueDate || '' } }), []);
+  const openDetails = useCallback((initial) => setTaskForm({ initial }), []);
 
   // ---------- note actions ----------
+  const addNote = useCallback((date) => setNoteForm({ date }), []);
+  const editNote = useCallback((ev) => setNoteForm({ event: ev, date: ev.date }), []);
+  const deleteNote = useCallback((ev) => scheduleDelete('event', ev, 'Note'), [scheduleDelete]);
+
   const saveNote = useCallback(async (data, id) => {
     if (id) {
       const updated = await api.events.update(id, data);
@@ -215,239 +254,261 @@ const TodoList = ({ onVaultRequest }) => {
   }, []);
 
   // ---------- derived ----------
-  const { taskDates, eventDates } = useMemo(() => {
+  const { taskDates, eventDates, counts } = useMemo(() => {
     const td = new Set();
-    for (const t of todos) if (t.dueDate && !t.completed) td.add(t.dueDate);
-    const ed = new Set(events.map((e) => e.date));
-    return { taskDates: td, eventDates: ed };
-  }, [todos, events]);
+    const c = { today: 0, upcoming: 0, all: 0, completed: 0 };
+    for (const k of CATEGORIES) c[`cat:${k}`] = 0;
+    for (const t of todos) {
+      if (t.completed) {
+        c.completed += 1;
+        continue;
+      }
+      c.all += 1;
+      c[`cat:${t.category}`] = (c[`cat:${t.category}`] || 0) + 1;
+      if (t.dueDate) {
+        td.add(t.dueDate);
+        if (t.dueDate <= now.date) c.today += 1;
+        else c.upcoming += 1;
+      }
+    }
+    return { taskDates: td, eventDates: new Set(events.map((e) => e.date)), counts: c };
+  }, [todos, events, now.date]);
 
   const dayTasks = useMemo(
-    () =>
-      todos
-        .filter((t) => t.dueDate === selectedDate)
-        .sort(
-          (a, b) =>
-            a.completed - b.completed ||
-            (a.dueTime || '99').localeCompare(b.dueTime || '99') ||
-            PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
-        ),
+    () => todos.filter((t) => t.dueDate === selectedDate).sort((a, b) => a.completed - b.completed || byDue(a, b)),
     [todos, selectedDate]
   );
+  const dayEvents = useMemo(() => events.filter((e) => e.date === selectedDate).sort(byTime), [events, selectedDate]);
 
-  const dayEvents = useMemo(
-    () =>
-      events
-        .filter((e) => e.date === selectedDate)
-        .sort((a, b) => (a.notifyTime || '').localeCompare(b.notifyTime || '')),
-    [events, selectedDate]
-  );
+  // The calendar view only exists when there is no side panel.
+  const effView = isWide && view === 'calendar' ? 'today' : view;
 
-  const selectedDateObj = useMemo(() => parseISODate(selectedDate), [selectedDate]);
+  const go = useCallback((v) => {
+    setView(v);
+    setScrolled(false);
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, []);
+  const goToday = useCallback(() => setSelectedDate(now.date), [now.date]);
 
-  const tileContent = useCallback(
-    ({ date, view }) => {
-      if (view !== 'month') return null;
-      const ds = toISODate(date);
-      const hasTask = taskDates.has(ds);
-      const hasEvent = eventDates.has(ds);
-      if (!hasTask && !hasEvent) return null;
-      return (
-        <span className="fv-cal-dots" aria-hidden="true">
-          {hasTask && <span className="fv-dot fv-dot-task" />}
-          {hasEvent && <span className="fv-dot fv-dot-event" />}
-        </span>
-      );
-    },
-    [taskDates, eventDates]
-  );
+  // Default due date for "+" (phone FAB / keyboard) depends on the view.
+  const newTask = useCallback(() => {
+    if (!isPhone && quickRef.current && effView !== 'completed' && effView !== 'calendar' && effView !== 'settings') {
+      quickRef.current.focus();
+      return;
+    }
+    const dueDate = effView === 'today' ? now.date
+      : effView === 'upcoming' ? addDays(now.date, 1)
+        : effView === 'calendar' ? selectedDate : '';
+    const category = effView.startsWith('cat:') ? effView.slice(4) : undefined;
+    setTaskForm({ initial: { dueDate, category } });
+  }, [isPhone, effView, now.date, selectedDate]);
 
-  const onCalendarChange = useCallback((d) => {
-    setSelectedDate(toISODate(d));
-    setCalendarOpen(false);
+  // "n" = new task (desktop), when not typing and no dialog is open.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (taskForm || noteForm || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      newTask();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [newTask, taskForm, noteForm]);
+
+  const onMainScroll = useCallback((e) => {
+    const s = e.currentTarget.scrollTop > 40;
+    setScrolled((p) => (p === s ? p : s));
   }, []);
 
-  const isToday = selectedDate === now.date;
-  const dayTitle = isToday ? 'Today' : longDate.format(selectedDateObj);
+  // On wide screens the Today list already shows today's tasks; don't repeat them in the panel.
+  const panelHidesTasks = isWide && effView === 'today' && selectedDate === now.date;
+  const taskHandlers = { onToggle: toggleTask, onEdit: editTask, onDelete: deleteTask };
+  const agenda = (
+    <DayAgenda
+      date={selectedDate}
+      now={now}
+      events={dayEvents}
+      tasks={panelHidesTasks ? [] : dayTasks}
+      hiddenCount={panelHidesTasks ? dayTasks.filter((t) => !t.completed).length : 0}
+      onToday={goToday}
+      onAddNote={addNote}
+      onEditNote={editNote}
+      onDeleteNote={deleteNote}
+      onAddTask={addTask}
+      {...taskHandlers}
+    />
+  );
+  const calendar = (
+    <MiniCalendar
+      value={selectedDate}
+      today={now.date}
+      onChange={setSelectedDate}
+      taskDates={taskDates}
+      eventDates={eventDates}
+    />
+  );
+
+  let content;
+  if (effView === 'settings') content = <NotificationSettings />;
+  else if (effView === 'calendar') {
+    content = (
+      <div className="fv-view fv-calendar-view">
+        <header className="fv-view-head">
+          <div className="fv-view-titles">
+            <h1 className="fv-view-title">Calendar</h1>
+          </div>
+        </header>
+        <div className="fv-card">{calendar}</div>
+        {agenda}
+      </div>
+    );
+  } else {
+    content = (
+      <TaskViews
+        view={effView}
+        todos={todos}
+        events={events}
+        now={now}
+        loading={loading}
+        isPhone={isPhone}
+        isWide={isWide}
+        quickRef={quickRef}
+        onCreate={quickCreate}
+        onDetails={openDetails}
+        onAddTask={addTask}
+        onAddNote={addNote}
+        onEditNote={editNote}
+        onDeleteNote={deleteNote}
+        {...taskHandlers}
+      />
+    );
+  }
+
+  const navItem = ({ id, label, Icon }) => (
+    <button
+      key={id}
+      type="button"
+      className={`fv-nav-item${effView === id ? ' active' : ''}`}
+      aria-current={effView === id ? 'page' : undefined}
+      onClick={() => go(id)}
+    >
+      <Icon {...navIcon} />
+      <span className="fv-nav-label">{label}</span>
+      {counts[id] > 0 && id !== 'completed' && <span className="fv-nav-count fv-num">{counts[id]}</span>}
+    </button>
+  );
+
+  const brand = (
+    <div className="fv-brand" {...brandPress}>
+      <span className="fv-brand-mark" aria-hidden="true">
+        <ListChecks size={15} strokeWidth={2} />
+      </span>
+      <span className="fv-brand-name">FocusVault</span>
+    </div>
+  );
 
   return (
-    <div className="fv-dashboard">
-      {/* ---------- Sidebar (stacks on top on phones) ---------- */}
-      <aside className="fv-sidebar">
-        <div className="fv-brand-row">
-          <div className="fv-brand" {...brandPress}>
-            <h1>FocusVault</h1>
-            <p>Productivity &amp; Secure Storage</p>
+    <div className={`fv-app${isPhone ? ' phone' : ''}${isWide ? ' wide' : ''}`}>
+      {!isPhone && (
+        <aside className="fv-sidebar">
+          {brand}
+          <nav className="fv-nav" aria-label="Views">
+            {NAV.map(navItem)}
+            {!isWide && navItem({ id: 'calendar', label: 'Calendar', Icon: CalendarRange })}
+          </nav>
+          <div className="fv-nav-group">
+            <h2 className="fv-nav-heading">Categories</h2>
+            <nav className="fv-nav" aria-label="Categories">
+              {CATEGORIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`fv-nav-item cat-${c}${effView === `cat:${c}` ? ' active' : ''}`}
+                  aria-current={effView === `cat:${c}` ? 'page' : undefined}
+                  onClick={() => go(`cat:${c}`)}
+                >
+                  <span className="fv-nav-dot" aria-hidden="true"><span className="fv-tag-dot" /></span>
+                  <span className="fv-nav-label">{cap(c)}</span>
+                  {counts[`cat:${c}`] > 0 && <span className="fv-nav-count fv-num">{counts[`cat:${c}`]}</span>}
+                </button>
+              ))}
+            </nav>
           </div>
-          <button
-            type="button"
-            className="fv-icon-btn fv-mobile-only"
-            aria-label="Notification settings"
-            onClick={() => setShowSettings(true)}
-          >
-            🔔
-          </button>
-        </div>
-
-        <section className={`fv-cal-section${calendarOpen ? ' open' : ''}`}>
-          <button
-            type="button"
-            className="fv-cal-toggle fv-mobile-only"
-            aria-expanded={calendarOpen}
-            aria-controls="fv-cal-body"
-            onClick={() => setCalendarOpen((v) => !v)}
-          >
-            <span>📅 {isToday ? 'Today' : shortDate.format(selectedDateObj)}</span>
-            <span className="fv-cal-toggle-hint">{calendarOpen ? 'Hide calendar ▴' : 'Calendar ▾'}</span>
-          </button>
-          <div id="fv-cal-body" className="fv-cal-body">
-            <Calendar
-              onChange={onCalendarChange}
-              value={selectedDateObj}
-              tileContent={tileContent}
-              className="fv-calendar"
-              prev2Label={null}
-              next2Label={null}
-            />
+          <div className="fv-sidebar-foot">
+            {navItem({ id: 'settings', label: 'Settings', Icon: Settings })}
           </div>
-        </section>
+        </aside>
+      )}
 
-        <TaskStats todos={todos} now={now} />
+      {isPhone && (
+        <header className={`fv-appbar${scrolled ? ' scrolled' : ''}`}>
+          <div className="fv-appbar-lead">
+            {brand}
+            <span className="fv-appbar-title" aria-hidden={!scrolled}>
+              {effView === 'calendar' ? 'Calendar' : effView === 'settings' ? 'Settings' : viewTitle(effView)}
+            </span>
+          </div>
+          {effView === 'calendar' && selectedDate !== now.date && (
+            <button type="button" className="fv-btn fv-btn-subtle sm" onClick={goToday}>Today</button>
+          )}
+        </header>
+      )}
 
-        <button
-          type="button"
-          className="fv-btn fv-btn-secondary fv-settings-btn fv-desktop-only"
-          onClick={() => setShowSettings(true)}
-        >
-          🔔 Notifications
-        </button>
-      </aside>
-
-      {/* ---------- Main ---------- */}
-      <main className="fv-main">
+      <main className="fv-main" ref={mainRef} onScroll={isPhone ? onMainScroll : undefined}>
         {loadError && (
           <div className="fv-banner" role="alert">
             <span>Couldn&apos;t load your tasks: {loadError}</span>
-            <button type="button" className="fv-btn fv-btn-secondary" onClick={() => load(false)}>
-              Retry
+            <button type="button" className="fv-btn fv-btn-subtle sm" onClick={() => load(false)}>
+              <RotateCw size={14} strokeWidth={1.9} aria-hidden="true" /> Retry
             </button>
           </div>
         )}
-
-        <section className="fv-day" aria-labelledby="fv-day-title">
-          <div className="fv-day-header">
-            <div>
-              <h2 id="fv-day-title">{dayTitle}</h2>
-              {isToday && <p className="fv-day-sub">{longDate.format(selectedDateObj)}</p>}
-            </div>
-            <div className="fv-day-actions">
-              {!isToday && (
-                <button type="button" className="fv-btn fv-btn-ghost" onClick={() => setSelectedDate(now.date)}>
-                  Back to today
-                </button>
-              )}
-              <button
-                type="button"
-                className="fv-btn fv-btn-secondary"
-                onClick={() => setNoteForm({ date: selectedDate })}
-              >
-                + Note
-              </button>
-            </div>
-          </div>
-
-          <div className="fv-day-grid">
-            <div className="fv-day-col">
-              <h3 className="fv-day-col-title">Notes &amp; events</h3>
-              {dayEvents.length === 0 ? (
-                <p className="fv-empty-small">No notes for this day.</p>
-              ) : (
-                <ul className="fv-day-list">
-                  {dayEvents.map((ev) => (
-                    <li key={ev.id} className={`fv-note fv-note-${ev.type}`}>
-                      <span className="fv-note-icon" aria-hidden="true">{eventIcon(ev.type)}</span>
-                      <span className="fv-note-text">
-                        <span className="fv-note-title">{ev.title}</span>
-                        {(ev.notify || ev.notifyTime) && (
-                          <span className="fv-note-time">
-                            {ev.notify ? '🔔 ' : ''}
-                            {ev.notifyTime || 'All day'}
-                          </span>
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        className="fv-icon-btn"
-                        aria-label={`Edit note ${ev.title}`}
-                        onClick={() => setNoteForm({ event: ev, date: ev.date })}
-                      >
-                        ✎
-                      </button>
-                      <button
-                        type="button"
-                        className="fv-icon-btn danger"
-                        aria-label={`Delete note ${ev.title}`}
-                        onClick={() => scheduleDelete('event', ev, 'Note')}
-                      >
-                        ×
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="fv-day-col">
-              <h3 className="fv-day-col-title">
-                {isToday ? 'Due today' : `Due ${shortDate.format(selectedDateObj)}`}
-              </h3>
-              {dayTasks.length === 0 ? (
-                <p className="fv-empty-small">Nothing due.</p>
-              ) : (
-                <ul className="fv-day-list">
-                  {dayTasks.map((t) => (
-                    <li key={t.id} className={`fv-day-task${t.completed ? ' done' : ''}`}>
-                      <label className="fv-check-hit">
-                        <input
-                          type="checkbox"
-                          className="fv-check"
-                          checked={t.completed}
-                          onChange={() => toggleTask(t)}
-                          aria-label={`Mark "${t.title}" ${t.completed ? 'not done' : 'done'}`}
-                        />
-                      </label>
-                      <button type="button" className="fv-day-task-title" onClick={() => editTask(t)}>
-                        <span className={`fv-prio-dot prio-${t.priority}`} aria-hidden="true" />
-                        {t.title}
-                      </button>
-                      {t.dueTime && <span className="fv-day-task-time">{t.dueTime}</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button type="button" className="fv-link-btn" onClick={() => addTask(selectedDate)}>
-                + Add task for {isToday ? 'today' : 'this day'}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <TaskManager
-          todos={todos}
-          now={now}
-          loading={loading}
-          onAdd={addTask}
-          onToggle={toggleTask}
-          onEdit={editTask}
-          onDelete={deleteTask}
-        />
+        {content}
       </main>
+
+      {isWide && (
+        <aside className="fv-panel" aria-label="Calendar">
+          <div className="fv-panel-cal">{calendar}</div>
+          {agenda}
+          <TaskStats todos={todos} now={now} />
+        </aside>
+      )}
+
+      {isPhone && effView !== 'settings' && (
+        <button type="button" className="fv-fab" onClick={newTask} aria-label="New task">
+          <Plus size={24} strokeWidth={2} aria-hidden="true" />
+        </button>
+      )}
+
+      {isPhone && (
+        <nav className="fv-tabbar" aria-label="Views">
+          {TABS.map(({ id, label, Icon }) => {
+            const active = effView === id || (id === 'all' && (effView === 'completed' || effView.startsWith('cat:')));
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`fv-tab${active ? ' active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => go(id)}
+              >
+                <Icon size={22} strokeWidth={active ? 2 : 1.6} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {taskForm && (
         <TaskForm
           todo={taskForm.todo}
-          defaultDueDate={taskForm.dueDate}
+          initial={taskForm.initial}
+          today={now.date}
           onSave={saveTask}
+          onDelete={deleteTask}
           onClose={() => setTaskForm(null)}
         />
       )}
@@ -457,11 +518,10 @@ const TodoList = ({ onVaultRequest }) => {
           event={noteForm.event}
           date={noteForm.date}
           onSave={saveNote}
+          onDelete={deleteNote}
           onClose={() => setNoteForm(null)}
         />
       )}
-
-      {showSettings && <NotificationSettings onClose={() => setShowSettings(false)} />}
 
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>

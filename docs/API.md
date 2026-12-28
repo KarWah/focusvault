@@ -28,11 +28,18 @@ Todo     { id:number, title, description:string|null, completed:boolean,
            dueDate:'YYYY-MM-DD'|null, dueTime:'HH:MM'|null, createdAt:ISO, completedAt:ISO|null }
 Event    { id:number, title, date:'YYYY-MM-DD', type:'note'|'birthday'|'deadline',
            notify:boolean, notifyTime:'HH:MM'|null, createdAt:ISO }
-FileMeta { id:string, name, mimeType, size:number, createdAt:ISO, hidden:boolean, hasThumb:boolean,
-           thumbMime:'image/jpeg'|'image/gif'|null }
-Sticker  { id, imageData:dataURL, x, y, width, height, zIndex }
-Theme    { colors:{primary,secondary,accent,background,surface,text}, backgroundImage:dataURL|null,
-           backgroundSize, backgroundPosition }
+FileMeta { id:string, name, mimeType, size:number, createdAt:ISO, hidden:boolean, asset:boolean,
+           hasThumb:boolean, thumbMime:'image/jpeg'|'image/gif'|null }
+           asset=true: a theme-only file (sticker/background imported from the PC). Not shown in the
+           normal file list; listed by GET /api/vault/assets. Any vault image/GIF/video can be used
+           as a sticker or background whether or not it is an asset.
+Sticker  { id, fileId:string|null, mimeType:string|null, imageData:dataURL|null (legacy, migrated to fileId on unlock),
+           x, y, width, height, rotation (deg), opacity (0.1–1), zIndex }
+           Render: image/* (incl. GIF) -> <img src=contentUrl(fileId)>; video/* -> <video src=contentUrl(fileId) autoplay muted loop playsinline>.
+Theme    { colors:{primary,secondary,accent,background,surface,text},
+           background: { fileId, mimeType, fit:'cover'|'contain'|'tile', position:string, dim:0–0.9, blur:0–20 } | null,
+           backgroundImage: dataURL|null (legacy, read-only; migrated into `background` on unlock) }
+           Theme media are served via contentUrl(fileId) even if the file is hidden (it is in use by the theme).
 ```
 
 ## Endpoints
@@ -74,17 +81,18 @@ Reminders are sent by the server (Web Push to subscribed devices; optional Teleg
 | GET | /api/vault/files | `?hidden=1` include hidden (requires hiddenUnlocked, else 403) | `{files:FileMeta[], hiddenCount:number}` newest first |
 | GET | /api/vault/files/:id/content | Range supported; `?download=1` → attachment | decrypted bytes, correct Content-Type. Use directly as `<img src>`, `<video src>`, `<audio src>`, `<iframe src>`, `fetch().text()` |
 | GET | /api/vault/files/:id/thumb | – | image bytes (jpeg or animated gif), 404 if none |
-| POST | /api/vault/files | multipart/form-data, field `files` (repeatable) | `{files:FileMeta[], errors:[{name,error}]}` |
-| POST | /api/vault/import-local | `{paths:string[]}` (local clients only) | `{files:FileMeta[], errors:[{path,error}]}` |
-| PATCH | /api/vault/files/:id | `{name?, hidden?}` (un-hiding requires hiddenUnlocked) | `FileMeta` |
-| DELETE | /api/vault/files/:id | – | `{ok:true}` |
+| POST | /api/vault/files | multipart/form-data, field `files` (repeatable); `?asset=1` imports as theme assets | `{files:FileMeta[], errors:[{name,error}]}` |
+| POST | /api/vault/import-local | `{paths:string[], asset?:boolean}` (local clients only) | `{files:FileMeta[], errors:[{path,error}]}` |
+| GET | /api/vault/assets | – | `{files:FileMeta[]}` theme assets, newest first |
+| PATCH | /api/vault/files/:id | `{name?, hidden?, asset?}` (un-hiding requires hiddenUnlocked; asset:false moves it into the normal vault) | `FileMeta` |
+| DELETE | /api/vault/files/:id | – | `{ok:true}` (also removes stickers using it and clears it as background) |
 | POST | /api/vault/files/bulk | `{ids:string[], action:'delete'|'hide'|'unhide'}` | `{ok:true, count}` |
 
 ### Vault theme (session required)
 | GET | /api/vault/theme | – | `{theme:Theme, stickers:Sticker[]}` |
-| PUT | /api/vault/theme | `Theme` (≤ 8 MB total) | `{ok:true}` |
-| POST | /api/vault/stickers | `{imageData, x?, y?, width?, height?, zIndex?}` | `Sticker` |
-| PATCH | /api/vault/stickers/:id | subset of `{x,y,width,height,zIndex}` | `{ok:true}` |
+| PUT | /api/vault/theme | `{colors, background}` (background.fileId must be an image/GIF/video in the vault, or background null) | `{ok:true}` |
+| POST | /api/vault/stickers | `{fileId, x?, y?, width?, height?, rotation?, opacity?, zIndex?}` (image/GIF/video file) | `Sticker` |
+| PATCH | /api/vault/stickers/:id | subset of `{x,y,width,height,rotation,opacity,zIndex}` | `{ok:true}` |
 | DELETE | /api/vault/stickers/:id | – | `{ok:true}` |
 | DELETE | /api/vault/stickers | – | `{ok:true}` |
 

@@ -77,8 +77,9 @@ export const api = {
     contentUrl: (id, { download = false } = {}) =>
       `/api/vault/files/${id}/content${download ? '?download=1' : ''}`,
     thumbUrl: (id) => `/api/vault/files/${id}/thumb`,
-    upload: (fileList, onProgress) => uploadFiles(fileList, onProgress),
-    importLocal: (paths) => post('/vault/import-local', { paths }),
+    upload: (fileList, onProgress, { asset = false } = {}) => uploadFiles(fileList, onProgress, asset),
+    importLocal: (paths, { asset = false } = {}) => post('/vault/import-local', { paths, asset }),
+    listAssets: () => get('/vault/assets'),
     updateFile: (id, changes) => patch(`/vault/files/${id}`, changes),
     removeFile: (id) => del(`/vault/files/${id}`),
     bulk: (ids, action) => post('/vault/files/bulk', { ids, action }),
@@ -99,12 +100,12 @@ export const api = {
 };
 
 // Upload with progress (fetch has no upload progress). onProgress(fraction 0..1).
-function uploadFiles(fileList, onProgress) {
+function uploadFiles(fileList, onProgress, asset = false) {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     for (const f of fileList) form.append('files', f, f.name);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/vault/files');
+    xhr.open('POST', `/api/vault/files${asset ? '?asset=1' : ''}`);
     xhr.withCredentials = true;
     if (onProgress) {
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);

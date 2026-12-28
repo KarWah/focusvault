@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { X, Lock, KeyRound, Delete } from 'lucide-react';
 import api, { ApiError } from '../../api';
 import './HiddenPinModal.css';
 
@@ -142,8 +143,8 @@ const HiddenPinModal = ({ mode, onSuccess, onClose, onSessionExpired }) => {
   return (
     <div className="pin-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="pin-modal" role="dialog" aria-modal="true" aria-label={title}>
-        <button className="pin-close" onClick={onClose} aria-label="Close">×</button>
-        <div className="pin-icon">{isNew ? '🔐' : '🔒'}</div>
+        <button className="pin-close" onClick={onClose} aria-label="Close"><X /></button>
+        <div className="pin-icon">{isNew ? <KeyRound /> : <Lock />}</div>
         <h2 className="pin-title">{title}</h2>
         <p className="pin-subtitle">{subtitle}</p>
 
@@ -178,7 +179,7 @@ const HiddenPinModal = ({ mode, onSuccess, onClose, onSessionExpired }) => {
           ))}
           <span />
           <button type="button" onClick={() => press('0')} disabled={busy || waiting}>0</button>
-          <button type="button" onClick={() => press('del')} disabled={busy || waiting} aria-label="Delete digit">⌫</button>
+          <button type="button" onClick={() => press('del')} disabled={busy || waiting} aria-label="Delete digit"><Delete /></button>
         </div>
       </div>
     </div>

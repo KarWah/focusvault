@@ -1,7 +1,10 @@
 // Tiny in-app replacements for alert()/confirm()/prompt(): a toast stack and a modal dialog.
 // State lives in a module-level store so showing a toast never re-renders the file grid.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { X, CircleCheck, CircleAlert, Info } from 'lucide-react';
 import './Dialogs.css';
+
+const TOAST_ICON = { success: CircleCheck, error: CircleAlert, info: Info };
 
 function createStore(initial) {
   let state = initial;
@@ -41,8 +44,11 @@ export function ToastHost() {
   if (!toasts.length) return null;
   return (
     <div className="vd-toasts" role="status" aria-live="polite">
-      {toasts.map((t) => (
+      {toasts.map((t) => {
+        const Icon = TOAST_ICON[t.type] || Info;
+        return (
         <div key={t.id} className={`vd-toast vd-toast-${t.type}`}>
+          <Icon className="vd-toast-icon" />
           <div className="vd-toast-body">
             <div className="vd-toast-msg">{t.message}</div>
             {t.details?.length > 0 && (
@@ -52,9 +58,10 @@ export function ToastHost() {
               </ul>
             )}
           </div>
-          <button className="vd-toast-close" onClick={() => dismissToast(t.id)} aria-label="Dismiss">×</button>
+          <button className="vd-toast-close" onClick={() => dismissToast(t.id)} aria-label="Dismiss"><X /></button>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

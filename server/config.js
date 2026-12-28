@@ -12,7 +12,7 @@ module.exports = {
   BLOB_DIR: path.join(DATA_DIR, 'vault_blobs'),
   // Uploads are staged on disk inside the data dir, never in /tmp (tmpfs = RAM on this machine).
   UPLOAD_DIR: path.join(DATA_DIR, 'uploads-tmp'),
-  DIST_DIR: path.join(__dirname, '..', 'dist'),
+  DIST_DIR: process.env.FOCUSVAULT_DIST_DIR || path.join(__dirname, '..', 'dist'),
   SESSION_IDLE_MS: 12 * 60 * 60 * 1000,
   MAX_UPLOAD_BYTES: 4 * 1024 * 1024 * 1024,
   // Extra Host header values allowed besides localhost and *.ts.net (comma separated).

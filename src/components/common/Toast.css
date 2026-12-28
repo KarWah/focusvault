@@ -2,43 +2,76 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom));
   z-index: 1100;
   display: flex;
   justify-content: center;
-  padding: 0 12px;
+  padding: 0 16px;
   pointer-events: none;
 }
 
 .fv-toast {
-  pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: 480px;
-  width: max-content;
-  min-height: 48px;
-  padding: 4px 4px 4px 16px;
-  border-radius: 10px;
-  background: #f1f3f5;
-  color: #18191c;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-  font-size: 0.92rem;
-  animation: fv-rise 0.18s ease;
+  gap: 4px;
+  max-width: 440px;
+  min-height: 44px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background: #1f1f25;
+  color: var(--text, #ededef);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: 13.5px;
+  pointer-events: auto;
+  animation: fv-toast-in 220ms cubic-bezier(0.2, 0, 0, 1);
 }
-
-.fv-toast-error { background: #ffe3e3; color: #a51111; }
-
-.fv-toast-msg { flex: 1; min-width: 0; }
-
-.fv-toast-action,
-.fv-toast-close {
-  min-height: 40px;
+.fv-toast-error .fv-toast-icon {
+  color: var(--danger, #ef6461);
+  flex-shrink: 0;
+  margin-right: 6px;
+}
+.fv-toast-msg {
+  flex: 1;
+  min-width: 0;
+  margin-right: 8px;
+}
+.fv-toast-action {
+  height: 32px;
+  padding: 0 10px;
   border-radius: 8px;
-  background: none;
-  font-weight: 700;
+  color: var(--accent-text, #9ba4ff);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.fv-toast-action:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.fv-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--text-3, #6c6c76);
+}
+.fv-toast-close:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text, #ededef);
 }
 
-.fv-toast-action { padding: 0 12px; color: #1971c2; text-transform: uppercase; font-size: 0.85rem; }
-.fv-toast-close { min-width: 40px; color: inherit; font-size: 1.3rem; opacity: 0.6; }
-.fv-toast-action:hover, .fv-toast-close:hover { background: rgba(0, 0, 0, 0.07); }
+@keyframes fv-toast-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@media (max-width: 760px) {
+  .fv-toast {
+    width: 100%;
+    font-size: 14.5px;
+    min-height: 48px;
+  }
+  .fv-toast-action,
+  .fv-toast-close {
+    height: 36px;
+  }
+}

@@ -72,6 +72,13 @@ const App = () => {
 
   const closePrompt = useCallback(() => setPrompt(null), []);
 
+  // Match the browser/PWA chrome to the todo theme (the vault may set its own).
+  useEffect(() => {
+    if (view !== 'todo') return;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', '#0c0c0e');
+  }, [view]);
+
   if (view === 'vault') {
     return (
       <div className="nsfw-theme">

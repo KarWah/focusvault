@@ -1,108 +1,138 @@
+/* Dialog: centered card on desktop, bottom sheet on phones. Uses the theme's tokens. */
 .fv-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.65);
-  animation: fv-fade 0.15s ease;
+  padding: max(10vh, 24px) 16px 24px;
+  background: rgba(0, 0, 0, 0.6);
+  animation: fv-modal-fade 160ms ease-out;
 }
 
 .fv-modal {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: calc(100dvh - 32px);
-  background: var(--bg-secondary, #212529);
-  color: var(--text-primary, #f8f9fa);
-  border: 1px solid var(--border-color, #343a40);
-  border-radius: 12px;
-  box-shadow: var(--shadow-lg, 0 10px 15px -3px rgba(0, 0, 0, 0.7));
+  max-height: 80vh;
+  max-height: 80dvh;
+  border-radius: 14px;
+  background: var(--overlay, #17171b);
+  color: var(--text, #ededef);
+  box-shadow: 0 0 0 1px var(--border-strong, rgba(255, 255, 255, 0.1)), 0 24px 64px rgba(0, 0, 0, 0.55);
   outline: none;
-  animation: fv-rise 0.18s ease;
+  animation: fv-modal-in 200ms cubic-bezier(0.2, 0, 0, 1);
 }
-
-.fv-modal-sm { max-width: 400px; }
-.fv-modal-md { max-width: 520px; }
+.fv-modal-sm { max-width: 380px; }
+.fv-modal-md { max-width: 540px; }
+.fv-modal-lg { max-width: 760px; }
 
 .fv-modal-header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px 14px 20px;
-  border-bottom: 1px solid var(--border-color, #343a40);
+  min-height: 48px;
+  padding: 10px 10px 4px 20px;
 }
-
 .fv-modal-header h2 {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3, #6c6c76);
 }
-
 .fv-modal-close {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: none;
-  color: var(--text-secondary, #ced4da);
-  font-size: 1.6rem;
-  line-height: 1;
+  margin-left: auto;
 }
-
-.fv-modal-close:hover,
-.fv-modal-close:focus-visible {
-  background: var(--bg-tertiary, #343a40);
-  color: var(--text-primary, #f8f9fa);
+.fv-sheet-handle {
+  display: none;
 }
 
 .fv-modal-body {
-  padding: 18px 20px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 4px 20px 16px;
 }
 
 .fv-modal-footer {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border-color, #343a40);
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+}
+.fv-modal-footer .fv-footer-start {
+  margin-right: auto;
 }
 
-@keyframes fv-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fv-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes fv-modal-fade {
+  from { opacity: 0; }
+}
+@keyframes fv-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+}
+@keyframes fv-sheet-in {
+  from { transform: translateY(100%); }
+}
 
-/* Phones: full-screen sheet */
-@media (max-width: 600px) {
-  .fv-modal-backdrop { padding: 0; align-items: stretch; }
-  .fv-modal {
+@media (max-width: 760px) {
+  .fv-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .fv-modal,
+  .fv-modal-sm,
+  .fv-modal-md,
+  .fv-modal-lg {
     max-width: none;
-    max-height: none;
-    height: 100%;
-    border: none;
-    border-radius: 0;
-    padding-top: env(safe-area-inset-top, 0px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 0 0 1px var(--border-strong, rgba(255, 255, 255, 0.1));
+    animation: fv-sheet-in 260ms cubic-bezier(0.2, 0, 0, 1);
+    transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
   }
-  .fv-modal-sm {
-    height: auto;
-    margin-top: auto;
-    border-radius: 16px 16px 0 0;
-    padding-top: 0;
+  .fv-modal-header {
+    min-height: 52px;
+    padding: 18px 8px 4px 20px;
+    touch-action: none;
   }
-  .fv-modal-body { flex: 1; }
+  .fv-modal-header h2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text, #ededef);
+  }
+  .fv-sheet-handle {
+    display: block;
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    margin-left: -18px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .fv-modal-close {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .fv-modal-body {
+    padding: 4px 20px 16px;
+  }
   .fv-modal-footer {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   }
-  .fv-modal-footer > * { flex: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fv-modal, .fv-modal-backdrop { animation: none; }
+  .fv-modal-footer .fv-btn {
+    height: 44px;
+    padding: 0 18px;
+    font-size: 15px;
+    border-radius: 10px;
+  }
+  .fv-modal-footer .fv-btn-primary {
+    flex: 1;
+  }
 }

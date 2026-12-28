@@ -1,111 +1,171 @@
-.sfw-theme .fv-ns { display: flex; flex-direction: column; gap: 18px; }
-
-.sfw-theme .fv-ns-section {
+/* Settings page: grouped inset lists */
+.sfw-theme .fv-settings .fv-view-body {
+  max-width: 620px;
+}
+.sfw-theme .fv-group-title {
+  margin: 24px 0 8px;
+  padding: 0 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.sfw-theme .fv-group-title:first-child {
+  margin-top: 0;
+}
+.sfw-theme .fv-group {
+  border-radius: var(--r-lg);
+  background: var(--bg-elev);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.sfw-theme .fv-group-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 12px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.sfw-theme .fv-ns-section h3 { font-size: 0.98rem; font-weight: 650; }
-
-.sfw-theme .fv-ns-desc {
-  font-size: 0.86rem;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-.sfw-theme .fv-ns-desc code,
-.sfw-theme .fv-ns-note code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--bg-tertiary);
-  font-size: 0.8rem;
-  word-break: break-all;
-}
-
-.sfw-theme .fv-ns-push {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-}
-
-.sfw-theme .fv-ns-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.sfw-theme .fv-ns-status::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--text-tertiary);
-}
-.sfw-theme .fv-ns-status.on::before { background: var(--success-color); }
-
-.sfw-theme .fv-ns-note {
-  font-size: 0.8rem;
-  line-height: 1.45;
-  color: var(--text-tertiary);
-}
-
-.sfw-theme .fv-ns-note.highlight {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: rgba(255, 212, 59, 0.1);
-  color: var(--warning-color);
-}
-
-.sfw-theme .fv-ns-msg {
-  font-size: 0.86rem;
-  padding: 8px 12px;
-  border-radius: 8px;
-}
-.sfw-theme .fv-ns-msg.ok { background: rgba(81, 207, 102, 0.12); color: var(--success-color); }
-.sfw-theme .fv-ns-msg.err { background: rgba(255, 107, 107, 0.12); color: var(--error-color); }
-
-.sfw-theme .fv-ns-details {
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-}
-
-.sfw-theme .fv-ns-details summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  cursor: pointer;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  text-align: left;
   list-style: none;
 }
-.sfw-theme .fv-ns-details summary::-webkit-details-marker { display: none; }
-.sfw-theme .fv-ns-details summary::before {
-  content: '▸';
-  margin-right: 8px;
-  transition: transform 0.15s;
+.sfw-theme .fv-group-row::-webkit-details-marker {
+  display: none;
 }
-.sfw-theme .fv-ns-details[open] summary::before { transform: rotate(90deg); }
-
+.sfw-theme .fv-group-row + .fv-group-row,
+.sfw-theme .fv-group-row + .fv-ns-details-body {
+  border-top: 1px solid var(--border);
+}
+.sfw-theme .fv-group-row.note {
+  align-items: flex-start;
+}
+.sfw-theme .fv-group-row.action,
+.sfw-theme summary.fv-group-row,
+.sfw-theme label.fv-group-row {
+  cursor: pointer;
+  transition: background-color var(--fast);
+}
+.sfw-theme .fv-group-row.action:hover:not(:disabled),
+.sfw-theme summary.fv-group-row:hover,
+.sfw-theme label.fv-group-row:hover {
+  background: var(--hover);
+}
+.sfw-theme .fv-group-row.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.sfw-theme .fv-group-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: var(--r);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.sfw-theme .fv-group-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sfw-theme .fv-group-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.sfw-theme .fv-group-label.accent {
+  color: var(--accent-text);
+}
+.sfw-theme .fv-group-sub {
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.sfw-theme .fv-group-sub code {
+  font-size: 12px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.sfw-theme .fv-group-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+}
+.sfw-theme .fv-group-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text-2);
+  font-size: 14px;
+  text-align: right;
+  cursor: pointer;
+}
+.sfw-theme .fv-group-select select:focus-visible {
+  outline: 2px solid var(--accent-text);
+  border-radius: 4px;
+}
+.sfw-theme .fv-details-caret {
+  color: var(--text-3);
+  transition: transform var(--med) var(--ease);
+}
+.sfw-theme .fv-ns-details[open] .fv-details-caret {
+  transform: rotate(90deg);
+}
 .sfw-theme .fv-ns-details-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 0 14px 14px;
+  gap: 14px;
+  padding: 14px;
 }
 
-@media (max-width: 600px) {
-  .sfw-theme .fv-ns-push .fv-btn { width: 100%; }
+.sfw-theme .fv-ns-msg {
+  margin: 8px 4px 0;
+  font-size: 13px;
+}
+.sfw-theme .fv-ns-msg.ok { color: var(--success); }
+.sfw-theme .fv-ns-msg.err { color: var(--danger); }
+
+.sfw-theme .fv-savebar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 620px;
+  margin-top: 24px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--r-lg);
+  background: var(--overlay);
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 8px 24px rgba(0, 0, 0, 0.4);
+  color: var(--text-2);
+  font-size: 13px;
+  animation: fv-fade-down var(--med) var(--ease);
+}
+
+@media (max-width: 760px) {
+  .sfw-theme .fv-group-row {
+    min-height: 60px;
+  }
+  .sfw-theme .fv-group-label {
+    font-size: 15.5px;
+  }
+  .sfw-theme .fv-group-sub {
+    font-size: 13.5px;
+  }
+  .sfw-theme .fv-group-select select {
+    font-size: 16px;
+  }
+  .sfw-theme .fv-savebar .fv-btn {
+    height: 40px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
 }

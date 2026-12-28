@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff, Lock } from 'lucide-react';
 import Modal from './Modal';
 import './PasswordPrompt.css';
 
@@ -75,49 +76,53 @@ const PasswordPrompt = ({ isOpen, onClose, onSubmit, isFirstTime = false, initia
       isOpen={isOpen}
       onClose={onClose}
       size="sm"
-      title={isFirstTime ? 'Create vault password' : 'Unlock'}
+      className="fv-pw-modal"
+      hideTitle
+      title={isFirstTime ? 'Create password' : 'Unlock'}
     >
       <form className="fv-pw-form" onSubmit={handleSubmit} noValidate>
+        <div className="fv-pw-icon" aria-hidden="true">
+          <Lock size={20} strokeWidth={1.75} />
+        </div>
+        <p className="fv-pw-title">{isFirstTime ? 'Create a password' : 'Enter password'}</p>
         {isFirstTime && (
           <p className="fv-pw-hint">
-            Choose a password of at least 8 characters. It cannot be recovered if you forget it.
+            At least 8 characters. It cannot be recovered if you forget it.
           </p>
         )}
-        <label className="fv-field">
-          <span className="fv-label">Password</span>
-          <div className="fv-pw-row">
-            <input
-              data-autofocus
-              type={show ? 'text' : 'password'}
-              className="fv-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={isFirstTime ? 'new-password' : 'current-password'}
-              disabled={busy}
-            />
-            <button
-              type="button"
-              className="fv-btn fv-btn-ghost fv-pw-toggle"
-              onClick={() => setShow((v) => !v)}
-              aria-label={show ? 'Hide password' : 'Show password'}
-              aria-pressed={show}
-            >
-              {show ? 'Hide' : 'Show'}
-            </button>
-          </div>
-        </label>
+        <div className="fv-pw-field">
+          <input
+            data-autofocus="always"
+            type={show ? 'text' : 'password'}
+            className="fv-input"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={isFirstTime ? 'new-password' : 'current-password'}
+            placeholder="Password"
+            aria-label="Password"
+            disabled={busy}
+          />
+          <button
+            type="button"
+            className="fv-icon-btn fv-pw-toggle"
+            onClick={() => setShow((v) => !v)}
+            aria-label={show ? 'Hide password' : 'Show password'}
+            aria-pressed={show}
+          >
+            {show ? <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" /> : <Eye size={16} strokeWidth={1.75} aria-hidden="true" />}
+          </button>
+        </div>
         {isFirstTime && (
-          <label className="fv-field">
-            <span className="fv-label">Confirm password</span>
-            <input
-              type={show ? 'text' : 'password'}
-              className="fv-input"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="new-password"
-              disabled={busy}
-            />
-          </label>
+          <input
+            type={show ? 'text' : 'password'}
+            className="fv-input"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            autoComplete="new-password"
+            placeholder="Confirm password"
+            aria-label="Confirm password"
+            disabled={busy}
+          />
         )}
         {(error || remaining > 0) && (
           <p className="fv-pw-error" role="alert">
@@ -125,18 +130,9 @@ const PasswordPrompt = ({ isOpen, onClose, onSubmit, isFirstTime = false, initia
             {remaining > 0 && ` Try again in ${fmt(remaining)}.`}
           </p>
         )}
-        <div className="fv-pw-actions">
-          <button type="button" className="fv-btn fv-btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="fv-btn fv-btn-primary"
-            disabled={busy || remaining > 0}
-          >
-            {busy ? 'Checking…' : isFirstTime ? 'Create' : 'Unlock'}
-          </button>
-        </div>
+        <button type="submit" className="fv-btn fv-btn-primary fv-pw-submit" disabled={busy || remaining > 0}>
+          {busy ? 'Checking…' : isFirstTime ? 'Create' : 'Unlock'}
+        </button>
       </form>
     </Modal>
   );
