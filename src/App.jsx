@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import TodoList from './components/SFWMode/TodoList';
-import FileVault from './components/NSFWMode/FileVault';
+import TodoList from './components/Planner/TodoList';
+import FileVault from './components/Vault/FileVault';
 import PasswordPrompt from './components/common/PasswordPrompt';
 import { api } from './api';
 import AppGate from './components/auth/AppGate';
 import { useBackLayer } from './backStack';
 import './styles/global.css';
-import './styles/sfw-theme.css';
-import './styles/nsfw-theme.css';
+import './styles/planner-theme.css';
+import './styles/vault-theme.css';
 
 // Always starts on the todo dashboard. The vault is reached with Ctrl+Shift+L or a
 // long-press on the "FocusVault" brand title (handled in TodoList -> onVaultRequest).
@@ -86,14 +86,14 @@ const Main = () => {
 
   if (view === 'vault') {
     return (
-      <div className="nsfw-theme">
+      <div className="vault-theme">
         <FileVault onLock={backToTodos} />
       </div>
     );
   }
 
   return (
-    <div className="sfw-theme">
+    <div className="planner-theme">
       <TodoList onVaultRequest={requestVault} />
       <PasswordPrompt
         isOpen={!!prompt}

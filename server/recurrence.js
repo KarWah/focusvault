@@ -1,5 +1,5 @@
 // Recurrence math + timezone helpers. Dependency-free CommonJS so the UI bundle can import it too
-// (src/components/SFWMode/recurrence helpers re-export it).
+// (src/components/Planner/recurrence helpers re-export it).
 //
 // Recurrence { freq:'daily'|'weekly'|'monthly'|'yearly', interval:int>=1,
 //              weekdays?: int[] (0=Sun..6, weekly only), until?: 'YYYY-MM-DD' } | null

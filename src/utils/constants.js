@@ -1,7 +1,7 @@
 // App modes
 export const MODE = {
-  SFW: 'sfw',
-  NSFW: 'nsfw',
+  PLANNER: 'planner',
+  VAULT: 'vault',
 };
 
 // Todo priorities
@@ -21,7 +21,7 @@ export const CATEGORY = {
   OTHER: 'other',
 };
 
-// Secret key combination to switch to NSFW mode
+// Secret key combination to open the vault
 export const SECRET_KEY_COMBO = {
   ctrlKey: true,
   shiftKey: true,

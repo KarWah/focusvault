@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main, rework]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'   # the shell isn't tested here; skip the ~100 MB download
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Unit, API smoke and Google sync tests
+        run: npm test
+      - name: UI tests (headless Chrome)
+        run: npm run test:ui

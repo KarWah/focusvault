@@ -19,7 +19,7 @@ const back = async () => { await ev('history.back()'); await sleep(500); };
 const state = () => ev(`(()=>{const h=document.querySelector('.fv-view-title, h1');return {
   title: h ? h.innerText.trim() : null,
   modal: !!document.querySelector('.fv-modal, [role=dialog]'),
-  vault: !!document.querySelector('.nsfw-theme'),
+  vault: !!document.querySelector('.vault-theme'),
   viewer: !!document.querySelector('.vv-overlay'),
   len: history.length }})()`);
 const tap = (sel) => ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(x=>x.getClientRects().length);if(!e)return false;e.click();return true})()`);

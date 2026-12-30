@@ -97,7 +97,7 @@ export function sortFiles(list, sortBy) {
   }
 }
 
-// Boudoir palette. `colors` keys are what the server stores.
+// Default vault palette. `colors` keys are what the server stores.
 export const DEFAULT_COLORS = {
   primary: '#e11d48',
   secondary: '#9f1239',
