@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Check, Target, Pencil, MoonStar, ArrowRight, X } from 'lucide-react';
 import Modal from '../common/Modal';
 import { dueLabel, isOverdue, byDue, addDays } from './taskUtils';
@@ -30,7 +30,7 @@ export const Ring = ({ value, size = 32, stroke = 3, children, label }) => {
 };
 
 /** Level indicator. variant 'card' (desktop sidebar) or 'chip' (phone Today header). */
-export const LevelBadge = memo(({ progress, variant = 'card', onClick, active }) => {
+export const LevelBadge = memo(function LevelBadge({ progress, variant = 'card', onClick, active }) {
   if (!progress) return null;
   const frac = progress.xpForNextLevel ? progress.xpIntoLevel / progress.xpForNextLevel : 0;
   const label = `Level ${progress.level}, ${progress.levelTitle}. ${progress.xpIntoLevel} of ${progress.xpForNextLevel} XP to the next level.`;
@@ -66,7 +66,7 @@ export const LevelBadge = memo(({ progress, variant = 'card', onClick, active })
 });
 
 /** "Today's focus": up to 3 pinned tasks, or a prompt to pick them. */
-export const FocusCard = memo(({ todos, progress, now, onPick, onToggle, onEdit }) => {
+export const FocusCard = memo(function FocusCard({ todos, progress, now, onPick, onToggle, onEdit }) {
   const ids = progress?.today?.top3 || [];
   const doneIds = new Set(progress?.today?.top3DoneIds || []);
   const items = ids.map((id) => todos.find((t) => t.id === id)).filter(Boolean);

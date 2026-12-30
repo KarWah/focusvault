@@ -5,10 +5,12 @@ import { spawn } from 'child_process'; import fs from 'fs';
 const [out, base] = process.argv.slice(2); const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(`${out}/shots`, { recursive: true });
 const chrome = spawn('/usr/bin/google-chrome-stable', ['--headless=new', '--remote-debugging-port=9374', `--user-data-dir=${out}/prof`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+process.on('exit', () => chrome.kill()); // also when a step throws
 let t; for (let i = 0; i < 50 && !t; i++) { await sleep(200); try { t = (await (await fetch('http://127.0.0.1:9374/json')).json()).find((x) => x.type === 'page'); } catch {} }
 const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
-let id = 0; const pend = new Map(); const errs = [];
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); }
+let id = 0; const pend = new Map(); const errs = []; const csp = [];
+ws.onmessage = (m) => { const d = JSON.parse(m.data);
+  if (d.method === 'Runtime.consoleAPICalled' && String(d.params.args[0]?.value).startsWith('CSP blocked')) csp.push(d.params.args[0].value); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); }
   if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description?.slice(0, 200)); };
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
@@ -30,6 +32,8 @@ const longPress = async (sel) => {
   await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(600);
 };
 await send('Runtime.enable'); await send('Page.enable');
+// Report Content-Security-Policy violations (blocked scripts, workers, media, fonts) as test failures.
+await send('Page.addScriptToEvaluateOnNewDocument', { source: "document.addEventListener('securitypolicyviolation', (e) => console.error('CSP blocked ' + e.violatedDirective + ' ' + e.blockedURI))" });
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
 await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 await send('Page.navigate', { url: `${base}/` }); await sleep(1500);
@@ -66,4 +70,5 @@ await back(); s = await state(); check('back closes viewer', s.viewer, false); c
 await back(); s = await state(); check('back leaves vault', s.vault, false); check('  -> Today', s.title, 'Today');
 const st = await ev(`fetch('/api/vault/status').then(r=>r.json())`); check('vault locked after back', st.unlocked, false);
 check('no JS errors', errs.length, 0); if (errs.length) console.log(errs);
+check('no CSP violations', csp.length, 0); if (csp.length) console.log(csp);
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); ws.close(); chrome.kill();

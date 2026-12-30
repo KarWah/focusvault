@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus, Check, Lock, ChevronRight, Sparkles } from 'lucide-react';
 import { Ring } from './ProgressBits';
 import { addDays, parseISODate } from './taskUtils';

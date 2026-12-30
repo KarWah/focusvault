@@ -26,6 +26,14 @@ check "event create" "$(code $J -d '{"title":"e","date":"2030-01-01"}' $B/events
 check "theme get" "$(code $CK $B/vault/theme)" 200
 check "assets" "$(code $CK $B/vault/assets)" 200
 check "csrf text/plain" "$(code -H 'Content-Type: text/plain' -d '{}' $B/todos)" 415
+check "csrf multipart form" "$(code -H 'Sec-Fetch-Site: cross-site' -H 'Origin: https://evil.example' -F x=1 $B/todos/reschedule-overdue)" 403
+check "csrf same-site" "$(code -H 'Sec-Fetch-Site: same-site' $J -d '{}' $B/vault/lock)" 403
+check "csrf old browser origin" "$(code -H 'Origin: https://evil.example' -F x=1 $B/todos/reschedule-overdue)" 403
+check "csrf null origin" "$(code -H 'Origin: null' $J -d '{}' $B/vault/lock)" 403
+check "same-origin post ok" "$(code -H 'Sec-Fetch-Site: same-origin' -H "Origin: http://127.0.0.1:$P" $J -d '{"title":"s","dueDate":"2030-01-01"}' $B/todos)" 201
+check "same-origin origin ok" "$(code -H "Origin: http://127.0.0.1:$P" $J -d '{"title":"o","dueDate":"2030-01-01"}' $B/todos)" 201
+check "ui csp" "$(curl -sI http://127.0.0.1:$P/ | grep -ci "content-security-policy: default-src 'self'; script-src 'self'")" 1
+check "api csp sandbox" "$(curl -sI $B/health | grep -ci 'content-security-policy:.*sandbox')" 1
 check "bad host" "$(code -H 'Host: evil.com' $B/todos)" 421
 check "unknown api 404" "$(code $B/nope)" 404
 check "local places" "$(code $CK $B/local/places)" 200

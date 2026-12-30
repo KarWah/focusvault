@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { X } from 'lucide-react';
 import { summarize, nextAfter, WEEKDAY_NARROW, WEEKDAY_SHORT } from './recurrenceUtils';
 import { dueLabel } from './taskUtils';

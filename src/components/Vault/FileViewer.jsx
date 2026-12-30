@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import {
   X, Download, Pencil, Eye, EyeOff, Trash2, ChevronLeft, ChevronRight, Wallpaper, Sticker,

@@ -177,6 +177,12 @@ without the password, and **a lost password cannot be recovered**.
 - The server binds to `127.0.0.1` only. Other devices can reach it only through `tailscale serve`,
   so only devices logged in to your tailnet can connect. Tailscale provides the HTTPS.
 - A `Host` header allowlist blocks DNS-rebinding attacks from web pages open in a local browser.
+- Cross-site requests are refused: any POST/PUT/PATCH/DELETE to `/api` whose `Sec-Fetch-Site`
+  (or, in older browsers, `Origin`) is not this app gets a 403, so a page on another site cannot
+  change todos through your browser.
+- A strict Content-Security-Policy allows scripts only from the app itself. API responses carry
+  `default-src 'none'; sandbox`, so a decrypted vault file opened directly in a tab cannot run
+  anything.
 - Todos, calendar and notification settings need no password, because only your own devices can
   reach the server. The **vault** needs the vault password. It creates an HttpOnly, SameSite=Strict
   session cookie that expires after 12 h of inactivity. Wrong passwords are rate-limited. Hidden

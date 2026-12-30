@@ -106,7 +106,7 @@ function status(req) {
   };
 }
 
-function callbackPage(ok, message) {
+function callbackPage(ok, message, nonce) {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const payload = JSON.stringify({ type: 'focusvault-google', ok, message }).replace(/</g, '\\u003c');
   const target = `/?google=${ok ? 'connected' : 'error'}`;
@@ -117,7 +117,7 @@ main{max-width:360px;padding:24px;text-align:center}h1{font-size:17px;font-weigh
 a{color:#a5b0ff;text-decoration:none}</style></head><body><main>
 <h1>${ok ? 'Google Calendar connected' : 'Could not connect Google Calendar'}</h1><p>${esc(message)}</p>
 <a href="${target}">Back to FocusVault</a></main>
-<script>(function(){var m=${payload};try{if(window.opener&&window.opener.location.origin===location.origin){window.opener.postMessage(m,location.origin);window.close();return;}}catch(e){}
+<script nonce="${nonce}">(function(){var m=${payload};try{if(window.opener&&window.opener.location.origin===location.origin){window.opener.postMessage(m,location.origin);window.close();return;}}catch(e){}
 setTimeout(function(){location.replace(${JSON.stringify(target)});},${ok ? 1200 : 4000});})();</script></body></html>`;
 }
 
@@ -224,17 +224,21 @@ module.exports = function register(app) {
   // by POST /connect) + PKCE, so it doesn't rely on cookies.
   app.get('/api/google/callback', wrap(async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    // This is the only HTML page served under /api: allow its inline style and its one script.
+    const nonce = crypto.randomBytes(16).toString('base64');
+    res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; frame-ancestors 'none'`);
+    const page = (ok, message) => callbackPage(ok, message, nonce);
     const { code, state: st, error } = req.query;
     const p = typeof st === 'string' && pending.get(st);
     if (p) pending.delete(st);
-    if (error) return res.status(400).send(callbackPage(false, error === 'access_denied' ? 'Access was not granted.' : `Google said: ${error}`));
-    if (!p || p.expires < Date.now()) return res.status(400).send(callbackPage(false, 'This sign-in link expired or was already used. Start again from Settings.'));
-    if (typeof code !== 'string' || !code) return res.status(400).send(callbackPage(false, 'Google did not return an authorization code.'));
+    if (error) return res.status(400).send(page(false, error === 'access_denied' ? 'Access was not granted.' : `Google said: ${error}`));
+    if (!p || p.expires < Date.now()) return res.status(400).send(page(false, 'This sign-in link expired or was already used. Start again from Settings.'));
+    if (typeof code !== 'string' || !code) return res.status(400).send(page(false, 'Google did not return an authorization code.'));
     try {
       const tok = await client.exchangeCode(code, p.redirectUri, p.verifier);
       const refresh = tok.refresh_token || state.getSecret('refreshToken');
       if (!refresh) {
-        return res.status(400).send(callbackPage(false, 'Google did not return a refresh token. Remove FocusVault under myaccount.google.com → Security → Third-party access, then connect again.'));
+        return res.status(400).send(page(false, 'Google did not return a refresh token. Remove FocusVault under myaccount.google.com → Security → Third-party access, then connect again.'));
       }
       state.setSecret('refreshToken', refresh);
       state.set('grantedScope', tok.scope || SCOPES[p.mode].join(' '));
@@ -250,11 +254,11 @@ module.exports = function register(app) {
       state.set('email', email);
       const miss = missingScopes();
       sync.run();
-      res.send(callbackPage(true, miss.length
+      res.send(page(true, miss.length
         ? 'Connected, but some permissions were not granted. FocusVault may not be able to sync everything.'
         : `Connected${email ? ` as ${email}` : ''}. You can close this window.`));
     } catch (e) {
-      res.status(400).send(callbackPage(false, e.message || 'Token exchange failed.'));
+      res.status(400).send(page(false, e.message || 'Token exchange failed.'));
     }
   }));
 

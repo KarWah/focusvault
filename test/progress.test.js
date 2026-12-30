@@ -26,7 +26,7 @@ eq(P.completeTodo(a.id).xpGained, 0, 'no double XP');
 const d = mk({ recurrence: { freq: 'daily', interval: 1 }, recurAnchor: today });
 eq(P.completeTodo(d.id).xpGained > 0, true); eq(P.completeTodo(d.id).xpGained, 0, 'recurring once/day');
 // daily cap 250
-let total = 0; for (let i = 0; i < 20; i++) total += P.completeTodo(mk({ priority: 'urgent' }).id).xpGained;
+for (let i = 0; i < 20; i++) P.completeTodo(mk({ priority: 'urgent' }).id);
 const dayXp = P.summary().history.at(-1).xp; eq(dayXp, 250, 'cap: ' + dayXp);
 // schedule xp: once per task, max 10/day
 let s = 0; for (let i = 0; i < 8; i++) { const t = db.todos.create({ title: 's', dueDate: today, dueTime: '10:00' }); s += P.awardSchedule(null, t); s += P.awardSchedule(null, t); }

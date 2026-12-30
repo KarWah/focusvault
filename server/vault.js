@@ -7,6 +7,8 @@ const { files, stickers, getSetting, setSetting } = require('./db');
 const { UPLOAD_DIR } = require('./config');
 const { mimeFromName, makeThumbnail } = require('./media');
 
+// Control characters and path separators are not allowed in stored file names.
+// eslint-disable-next-line no-control-regex
 const cleanName = (name) => String(name || 'file').replace(/[\u0000-\u001f/\\]/g, '_').slice(0, 255) || 'file';
 
 // Encrypt a plaintext file that is already on disk. The source is not modified.

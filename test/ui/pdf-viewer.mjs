@@ -5,10 +5,12 @@ import { spawn } from 'child_process'; import fs from 'fs';
 const [out, base, pdfPath] = process.argv.slice(2); const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(`${out}/shots`, { recursive: true });
 const chrome = spawn('/usr/bin/google-chrome-stable', ['--headless=new', '--remote-debugging-port=9375', `--user-data-dir=${out}/prof`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+process.on('exit', () => chrome.kill()); // also when a step throws
 let t; for (let i = 0; i < 50 && !t; i++) { await sleep(200); try { t = (await (await fetch('http://127.0.0.1:9375/json')).json()).find((x) => x.type === 'page'); } catch {} }
 const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
-let id = 0; const pend = new Map(); const errs = []; const net = [];
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); }
+let id = 0; const pend = new Map(); const errs = []; const csp = []; const net = [];
+ws.onmessage = (m) => { const d = JSON.parse(m.data);
+  if (d.method === 'Runtime.consoleAPICalled' && String(d.params.args[0]?.value).startsWith('CSP blocked')) csp.push(d.params.args[0].value); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); }
   if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description?.slice(0, 200));
   if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errs.push('console: ' + d.params.args.map((a) => a.value ?? a.description).join(' ').slice(0, 200));
   if (d.method === 'Network.responseReceived' && /content|pdf|worker/.test(d.params.response.url)) net.push(`${d.params.response.status} ${d.params.response.url.replace(/.*\/(api|js|assets)/, '/$1').slice(0, 60)} ${d.params.response.headers['Content-Type'] || d.params.response.headers['content-type']}`);
@@ -16,7 +18,9 @@ ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
 const shot = async (n) => fs.writeFileSync(`${out}/shots/${n}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
-await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
+await send('Runtime.enable'); await send('Page.enable');
+// Report Content-Security-Policy violations (blocked scripts, workers, media, fonts) as test failures.
+await send('Page.addScriptToEvaluateOnNewDocument', { source: "document.addEventListener('securitypolicyviolation', (e) => console.error('CSP blocked ' + e.violatedDirective + ' ' + e.blockedURI))" }); await send('Network.enable');
 const b64 = fs.readFileSync(pdfPath).toString('base64');
 await send('Page.navigate', { url: `${base}/` }); await sleep(1200);
 await ev(`(async()=>{const j={'Content-Type':'application/json'};await fetch('/api/vault/setup',{method:'POST',headers:j,body:JSON.stringify({password:'vault pass 1'})});
@@ -41,7 +45,7 @@ for (const [label, w, h, mob] of [['phone', 390, 844, true], ['desk', 1366, 860,
   check(`${label}: indicator follows scroll`, (await ev(`document.querySelector('.vv-pdf-page').innerText`)) === '3 / 3');
   await shot(`${label}-pdf-end`);
 }
-const dl = await ev(`performance.getEntriesByType('resource').filter(e=>/content/.test(e.name)).length`);
 check('no JS errors', errs.length === 0, errs.join(' | '));
 console.log(net.slice(0, 8).join('\n'));
+check('no CSP violations', csp.length === 0, csp.join(' | '));
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); ws.close(); chrome.kill();

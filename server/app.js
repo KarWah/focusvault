@@ -1,20 +1,9 @@
 const express = require('express');
 const multer = require('multer');
-const crypto = require('crypto');
 const fs = require('fs');
-const fsp = require('fs/promises');
-const os = require('os');
 const path = require('path');
-const { Readable } = require('stream');
-const { pipeline } = require('stream/promises');
 
 const config = require('./config');
-const db = require('./db');
-const auth = require('./auth');
-const store = require('./blobstore');
-const vault = require('./vault');
-const notify = require('./notify');
-const { inlineContentType, mimeFromName, makeThumbnail } = require('./media');
 
 fs.rmSync(config.UPLOAD_DIR, { recursive: true, force: true });
 fs.mkdirSync(config.UPLOAD_DIR, { recursive: true, mode: 0o700 });
@@ -28,21 +17,10 @@ const { isLocal } = require('./http');
 const appauth = require('./appauth');
 
 // ---------- global middleware ----------
-// Host allowlist: blocks DNS-rebinding attacks from web pages opened in a local browser.
-// req.hostname honours X-Forwarded-Host only from trusted proxies.
-app.use((req, res, next) => {
-  const host = String(req.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  const loopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
-  const ok = loopback || config.EXTRA_HOSTS.includes(host) || (!config.PUBLIC && host.endsWith('.ts.net'));
-  if (!ok) return res.status(421).json({ error: 'Host not allowed' });
-  next();
-});
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  next();
-});
+const { hostAllowlist, securityHeaders, sameOriginOnly } = require('./security');
+app.use(hostAllowlist);
+app.use(securityHeaders);
+app.use('/api', sameOriginOnly);
 
 // Only parse real JSON bodies, so cross-site "simple" form/text posts carry no data.
 app.use('/api', express.json({ limit: '12mb' }));

@@ -1,6 +1,6 @@
 // Renders a theme medium (sticker / background): image or GIF -> <img>, video -> muted looping <video>.
 // All theme videos pause while the page is hidden or while something (e.g. the viewer) asks for it.
-import React, { memo, useEffect, useRef, useSyncExternalStore } from 'react';
+import { memo, useEffect, useRef, useSyncExternalStore } from 'react';
 import api from '../../api';
 import { isVideoMime } from './vaultUtils';
 

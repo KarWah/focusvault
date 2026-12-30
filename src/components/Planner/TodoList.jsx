@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Sun, CalendarDays, Inbox, CircleCheck, CalendarRange, Settings, Plus, ListChecks, RotateCw, Trophy,
 } from 'lucide-react';
@@ -541,7 +541,6 @@ const TodoList = ({ onVaultRequest }) => {
         onCreate={quickCreate}
         onDetails={openDetails}
         onAddTask={addTask}
-        onAddNote={addNote}
         onEditNote={editNote}
         onDeleteNote={deleteNote}
         progress={progress}

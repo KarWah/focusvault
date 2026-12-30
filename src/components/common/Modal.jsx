@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useId } from 'react';
+import { useEffect, useRef, useId } from 'react';
 import { X } from 'lucide-react';
 import { useBackLayer } from '../../backStack';
 import './Modal.css';

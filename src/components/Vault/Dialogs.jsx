@@ -1,6 +1,6 @@
 // Tiny in-app replacements for alert()/confirm()/prompt(): a toast stack and a modal dialog.
 // State lives in a module-level store so showing a toast never re-renders the file grid.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { X, CircleCheck, CircleAlert, Info } from 'lucide-react';
 import { useBackLayer } from '../../backStack';
 import './Dialogs.css';
