@@ -5,7 +5,6 @@ const dir = process.argv[2] || require('path').join(require('os').homedir(), '.c
 process.env.FOCUSVAULT_DATA_DIR = dir;
 const db = require('../server/db.js');
 const notify = require('../server/notify.js');
-const progress = require('../server/progress.js');
 const tz = 'America/New_York';
 const at = (s) => new Date(s); // ISO with offset
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };

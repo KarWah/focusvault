@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Check, CalendarDays, Flag, Trash2, RotateCcw, Repeat, Star } from 'lucide-react';
 import { cap, dueLabel } from './taskUtils';
 import { summarize, shortLabel } from './recurrenceUtils';

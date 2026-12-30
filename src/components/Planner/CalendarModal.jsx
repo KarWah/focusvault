@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { CalendarDays, Clock, Bell, Shapes, Trash2, X, Repeat } from 'lucide-react';
 import RepeatPicker from './RepeatPicker';
 import Modal from '../common/Modal';

@@ -1,4 +1,4 @@
-import React, {
+import {
   useCallback, useDeferredValue, useEffect, useMemo, useRef, useState,
 } from 'react';
 import '@fontsource-variable/inter';

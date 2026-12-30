@@ -1,10 +1,10 @@
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { Plus, Bell, Trash2, CalendarCheck, Repeat, ExternalLink } from 'lucide-react';
 import { googleTime } from './googleUtils';
 import TaskItem from './TaskItem';
 import { eventType, isOverdue, longDateFmt, parseISODate } from './taskUtils';
 
-export const NoteRow = memo(({ ev, onEdit, onDelete }) => {
+export const NoteRow = memo(function NoteRow({ ev, onEdit, onDelete }) {
   const { Icon, label } = eventType(ev.type);
   return (
     <li className={`fv-note type-${ev.type}`}>
@@ -34,7 +34,7 @@ export const NoteRow = memo(({ ev, onEdit, onDelete }) => {
 });
 
 /** Read-only event from a connected Google calendar; opens it in Google Calendar. */
-export const GoogleRow = memo(({ ev }) => {
+export const GoogleRow = memo(function GoogleRow({ ev }) {
   const time = googleTime(ev);
   return (
     <li className="fv-note fv-gevent">

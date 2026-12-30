@@ -59,7 +59,7 @@ class StaticAndServiceWorkerPlugin {
   }
 }
 
-module.exports = (env = {}, argv = {}) => {
+module.exports = (_env = {}, argv = {}) => {
   const mode = argv.mode || process.env.NODE_ENV || 'production';
   const isProd = mode === 'production';
 

@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   Search, X, Flag, Tag, ArrowUpDown, ChevronRight, Sun, CalendarDays, Inbox, CircleCheck, SearchX, Plus,
 } from 'lucide-react';
@@ -60,7 +60,7 @@ const Collapsible = ({ label, count, children }) => {
 
 const TaskViews = ({
   view, todos, events, now, loading, isPhone, isWide, quickRef,
-  onToggle, onEdit, onDelete, onCreate, onDetails, onAddTask, onAddNote, onEditNote, onDeleteNote,
+  onToggle, onEdit, onDelete, onCreate, onDetails, onAddTask, onEditNote, onDeleteNote,
   progress, googleToday = [], headerExtra, onPickTop3, review, onReviewMove, onReviewClose, reviewBusy,
 }) => {
   const focusIds = progress && progress.settings.enabled ? progress.today.top3 : null;

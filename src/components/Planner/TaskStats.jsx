@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { isOverdue } from './taskUtils';
 
 /** Progress summary. compact = one line + thin bar (phone Today); otherwise a small grid (side panel). */

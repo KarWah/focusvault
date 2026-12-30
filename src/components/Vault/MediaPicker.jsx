@@ -1,6 +1,6 @@
 // Pick an image / GIF / video for the theme: from the vault, from theme assets,
 // or import a new one (upload from this device, or browse this PC when local).
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   X, Check, Upload, Monitor, Play, Images, Sparkles, Film, Layers, Trash2, Flame,
 } from 'lucide-react';

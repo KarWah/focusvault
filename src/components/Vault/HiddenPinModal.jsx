@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Lock, KeyRound, Delete } from 'lucide-react';
 import api, { ApiError } from '../../api';
 import './HiddenPinModal.css';

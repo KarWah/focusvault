@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CalendarSync, RefreshCw, Copy, Check, KeyRound, ListChecks, StickyNote, CalendarCheck,
   ChevronRight, CircleAlert, ShieldCheck, Unplug, Info, ExternalLink, PenLine,

@@ -90,14 +90,14 @@ http.createServer(async (req, res) => {
   if (rateLimitNext > 0) { rateLimitNext--; return gerr(res, 403, 'rateLimitExceeded', 'Rate Limit Exceeded'); }
   const parts = p.slice('/calendar/v3/'.length).split('/').map(decodeURIComponent);
   const body = raw ? JSON.parse(raw) : null;
-  if (parts[0] === 'users' && parts[2] === 'calendarList') return send(res, 200, { items: [...cals.values()].map(({ events, ...c }) => c) });
+  if (parts[0] === 'users' && parts[2] === 'calendarList') return send(res, 200, { items: [...cals.values()].map(({ events: _events, ...c }) => c) });
   if (parts[0] === 'calendars' && parts.length === 1 && req.method === 'POST') {
-    const { events, ...rest } = mkCal(`fv${++idn}@group.calendar.google.com`, body.summary, { backgroundColor: '#16a765' });
+    const { events: _events, ...rest } = mkCal(`fv${++idn}@group.calendar.google.com`, body.summary, { backgroundColor: '#16a765' });
     return send(res, 200, rest);
   }
   const c = cal(parts[1]);
   if (!c) return gerr(res, 404, 'notFound', 'Not Found');
-  if (parts.length === 2) { const { events, ...rest } = c; return send(res, 200, rest); }
+  if (parts.length === 2) { const { events: _events, ...rest } = c; return send(res, 200, rest); }
   if (parts[2] !== 'events') return send(res, 404, {});
   const id = parts[3];
   if (!id && req.method === 'GET') {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { CalendarDays, Clock, Flag, Tag, Trash2, X, Repeat } from 'lucide-react';
 import Modal from '../common/Modal';
 import { PRIORITIES, CATEGORIES, cap, addDays, dueLabel } from './taskUtils';

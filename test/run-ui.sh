@@ -15,6 +15,14 @@ serve() { # serve <name> <port>: start a server on a fresh data dir and wait unt
   echo "server $1 did not start"; cat "$BASE/$1.log"; exit 1
 }
 
+# The tests drive Chrome over these DevTools ports. If one is taken (e.g. a Chrome left over from
+# an aborted run), the test would silently drive that stale browser instead of a fresh one.
+for port in 9374 9375; do
+  if curl -s "http://127.0.0.1:$port/json/version" >/dev/null; then
+    echo "port $port is already in use (leftover headless Chrome?): stop it first"; exit 1
+  fi
+done
+
 fail=0
 serve back 3996
 node "$ROOT/test/ui/back-button.mjs" "$BASE/back" http://127.0.0.1:3996 || fail=1

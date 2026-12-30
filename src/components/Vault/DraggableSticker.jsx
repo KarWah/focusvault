@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { BringToFront, RotateCw, Trash2, Droplets } from 'lucide-react';
 import ThemeMedia from './ThemeMedia';
 import './DraggableSticker.css';

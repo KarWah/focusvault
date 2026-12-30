@@ -21,6 +21,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Audit shipped dependencies
+        run: npm audit --omit=dev --audit-level=moderate
       - run: npm run build
       - name: Unit, API smoke and Google sync tests
         run: npm test

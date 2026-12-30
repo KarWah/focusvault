@@ -42,7 +42,7 @@ function prepareSchedule(input, current) {
 
 const found = (t, what = 'Task') => { if (!t) throw new HttpError(404, `${what} not found`); return t; };
 // Flatten { todo, ...extras } into "Todo plus extra fields" responses.
-const withExtras = ({ todo, completionId, ...extra }) => ({ ...todo, ...extra });
+const withExtras = ({ todo, completionId: _completionId, ...extra }) => ({ ...todo, ...extra });
 
 app.get('/api/todos', (req, res) => res.json(db.todos.list()));
 app.post('/api/todos', (req, res) => {

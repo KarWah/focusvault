@@ -1,5 +1,5 @@
 // End-to-end test of FocusVault's Google sync against fake-google.mjs.
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 

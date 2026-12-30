@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ListChecks, Loader2 } from 'lucide-react';
 import { api } from '../../api';
 import './AppGate.css';
@@ -33,7 +33,7 @@ export default function AppGate({ children }) {
       ) : state.phase === 'offline' ? (
         <div className="fv-gate-card">
           <Brand />
-          <p className="fv-gate-sub">Can't reach the FocusVault server.</p>
+          <p className="fv-gate-sub">Can&apos;t reach the FocusVault server.</p>
           <button type="button" className="fv-btn fv-btn-primary fv-gate-submit" onClick={check}>Retry</button>
         </div>
       ) : (

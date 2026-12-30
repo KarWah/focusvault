@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, CalendarDays, Flag, Tag, Maximize2, CornerDownLeft } from 'lucide-react';
 import ChipSelect from './ChipSelect';
 import { PRIORITIES, CATEGORIES, cap, addDays } from './taskUtils';

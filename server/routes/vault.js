@@ -1,10 +1,7 @@
 // Route module: registered by server/app.js.
-const express = require('express');
 const multer = require('multer');
 const crypto = require('crypto');
-const fs = require('fs');
 const fsp = require('fs/promises');
-const os = require('os');
 const path = require('path');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
@@ -13,12 +10,8 @@ const db = require('../db');
 const auth = require('../auth');
 const store = require('../blobstore');
 const vault = require('../vault');
-const notify = require('../notify');
-const { inlineContentType, mimeFromName, makeThumbnail } = require('../media');
-const {
-  HttpError, wrap, intId, DATE_RE, TIME_RE, PRIORITIES, CATEGORIES, EVENT_TYPES,
-  str, pattern, oneOf, compact, isLocal, requireSession, requireLocal,
-} = require('../http');
+const { inlineContentType } = require('../media');
+const { HttpError, wrap, str, requireSession, requireLocal } = require('../http');
 
 module.exports = function register(app) {
 // ---------- vault auth ----------

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Minus, Plus, Maximize2, TriangleAlert } from 'lucide-react';
 import { promptDialog } from './Dialogs';
 

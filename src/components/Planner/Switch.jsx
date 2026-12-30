@@ -1,4 +1,3 @@
-import React from 'react';
 
 /** iOS-style toggle. */
 const Switch = ({ checked, onChange, label, disabled }) => (

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Smartphone, BellRing, Clock, Send, ChevronRight, Info, AlarmClock, Sunrise, MoonStar, BellOff,
   Trophy, Sparkles,
