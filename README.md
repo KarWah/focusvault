@@ -1,6 +1,6 @@
 # FocusVault
 
-[![CI](https://github.com/KarWah/ToDo/actions/workflows/ci.yml/badge.svg)](https://github.com/KarWah/ToDo/actions/workflows/ci.yml)
+[![CI](https://github.com/KarWah/focusvault/actions/workflows/ci.yml/badge.svg)](https://github.com/KarWah/focusvault/actions/workflows/ci.yml)
 ![Node 22.5+](https://img.shields.io/badge/node-22.5%2B-339933?logo=node.js&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
@@ -24,8 +24,7 @@ where it installs as an app.
   <img src="docs/screenshots/phone-vault.jpg" width="260" alt="The vault on a phone">
 </p>
 
-<sub>Screenshots use generated demo data (`scripts/seed-demo.mjs`) and are taken by
-`scripts/screenshots.mjs` in headless Chrome.</sub>
+<sub>Screenshots use dummy data to show the app in use.</sub>
 
 ## Features
 

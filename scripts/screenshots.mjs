@@ -72,7 +72,7 @@ await clickText('Progress'); await sleep(600); await shot('desktop-progress');
 await clickText('Today');
 await unlockVault(() => send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'L', code: 'KeyL', modifiers: 2 | 8, windowsVirtualKeyCode: 76 }));
 await shot('desktop-vault', { jpeg: true });
-await openFile('Trip itinerary.pdf'); await sleep(800); await shot('desktop-pdf');
+await openFile('Lisbon trip itinerary.pdf'); await sleep(800); await shot('desktop-pdf');
 await key('Escape', 'Escape', 27); await sleep(600);
 
 // ---------- phone ----------
@@ -82,6 +82,23 @@ await send('Page.navigate', { url: `${base}/` }); await sleep(2000);
 await shot('phone-today');
 await unlockVault(() => longPress('.fv-brand'));
 await shot('phone-vault', { jpeg: true });
+
+// ---------- social preview (GitHub Settings -> Social preview, 1280x640) ----------
+await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 640, deviceScaleFactor: 1, mobile: false });
+const today = fs.readFileSync(path.join(outDir, 'desktop-today.png')).toString('base64');
+const card = `<!doctype html><html><body style="margin:0;width:1280px;height:640px;overflow:hidden;background:radial-gradient(circle at 15% 20%,#262350,#0c0c0e 60%);font-family:Inter,system-ui,sans-serif;color:#ededef">
+  <div style="position:absolute;left:72px;top:150px;width:470px">
+    <div style="font-size:76px;font-weight:700;letter-spacing:-2px">FocusVault</div>
+    <div style="font-size:29px;line-height:1.35;color:#b4b4bd;margin-top:18px">Self-hosted todo list &amp; calendar with an encrypted file vault</div>
+    <div style="margin-top:34px;display:flex;gap:10px;flex-wrap:wrap;font-size:18px">
+      ${['AES-256-GCM', 'PWA', 'Node + React', 'Self-hosted'].map((t) => `<span style="padding:7px 14px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff22">${t}</span>`).join('')}
+    </div>
+  </div>
+  <img src="data:image/png;base64,${today}" style="position:absolute;left:600px;top:70px;width:900px;border-radius:14px;border:1px solid #ffffff22;box-shadow:0 30px 80px #000c">
+</body></html>`;
+await send('Page.navigate', { url: 'data:text/html;base64,' + Buffer.from(card).toString('base64') }); await sleep(800);
+await shot('social-preview');
 
 ws.close();
 process.exit(0);

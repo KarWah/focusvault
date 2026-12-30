@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Todo list, calendar and encrypted file vault — local Node server, PWA and thin Electron shell",
   "main": "electron/main.js",
-  "homepage": "https://github.com/KarWah/ToDo",
+  "homepage": "https://github.com/KarWah/focusvault",
   "author": "KarWah",
   "scripts": {
     "build": "webpack --mode production",
@@ -82,6 +82,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/KarWah/ToDo.git"
+    "url": "https://github.com/KarWah/focusvault.git"
   }
 }

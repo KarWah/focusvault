@@ -89,3 +89,10 @@ It only loads the local server and opens external links in your default browser.
 - Todos, calendar entries and settings are stored unencrypted by design.
 - Vault files are protected only as well as your password: there is no recovery, and a weak
   password can be guessed offline from a copy of `vault.sqlite`.
+
+## Reporting a vulnerability
+
+Please report security problems privately through GitHub's
+[private vulnerability reporting](https://github.com/KarWah/focusvault/security/advisories/new)
+rather than in a public issue. Include what you found, how to reproduce it and what an attacker
+could do with it.
