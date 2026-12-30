@@ -27,7 +27,7 @@ export default function AppGate({ children }) {
 
   if (state.phase === 'ready') return children;
   return (
-    <div className="sfw-theme fv-gate">
+    <div className="planner-theme fv-gate">
       {state.phase === 'checking' ? (
         <Loader2 className="fv-gate-spin" size={22} aria-label="Loading" />
       ) : state.phase === 'offline' ? (

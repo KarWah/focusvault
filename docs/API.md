@@ -136,8 +136,8 @@ Read-only Google events shown in FocusVault:
 GoogleEvent { id, title, start: ISO datetime | 'YYYY-MM-DD', end, allDay:boolean, htmlLink, calendarName, color? }
 GET /api/google/events?from=YYYY-MM-DD&to=YYYY-MM-DD  -> { connected:boolean, events: GoogleEvent[] }
 ```
-UI: `src/components/SFWMode/GoogleCalendarSettings.jsx` (default export, no props) is rendered by
-the todo Settings page under "Integrations"; `src/components/SFWMode/useGoogleEvents.js`
+UI: `src/components/Planner/GoogleCalendarSettings.jsx` (default export, no props) is rendered by
+the todo Settings page under "Integrations"; `src/components/Planner/useGoogleEvents.js`
 (`export default function useGoogleEvents(fromDate, toDate) -> GoogleEvent[]`, [] when not
 connected) is used by the calendar/day views.
 

@@ -1,24 +1,24 @@
 /* Settings page: grouped inset lists */
-.sfw-theme .fv-settings .fv-view-body {
+.planner-theme .fv-settings .fv-view-body {
   max-width: 620px;
 }
-.sfw-theme .fv-group-title {
+.planner-theme .fv-group-title {
   margin: 24px 0 8px;
   padding: 0 4px;
   color: var(--text-3);
   font-size: 12px;
   font-weight: 500;
 }
-.sfw-theme .fv-group-title:first-child {
+.planner-theme .fv-group-title:first-child {
   margin-top: 0;
 }
-.sfw-theme .fv-group {
+.planner-theme .fv-group {
   border-radius: var(--r-lg);
   background: var(--bg-elev);
   box-shadow: inset 0 0 0 1px var(--border);
   overflow: hidden;
 }
-.sfw-theme .fv-group-row {
+.planner-theme .fv-group-row {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -28,32 +28,32 @@
   text-align: left;
   list-style: none;
 }
-.sfw-theme .fv-group-row::-webkit-details-marker {
+.planner-theme .fv-group-row::-webkit-details-marker {
   display: none;
 }
-.sfw-theme .fv-group-row + .fv-group-row,
-.sfw-theme .fv-group-row + .fv-ns-details-body {
+.planner-theme .fv-group-row + .fv-group-row,
+.planner-theme .fv-group-row + .fv-ns-details-body {
   border-top: 1px solid var(--border);
 }
-.sfw-theme .fv-group-row.note {
+.planner-theme .fv-group-row.note {
   align-items: flex-start;
 }
-.sfw-theme .fv-group-row.action,
-.sfw-theme summary.fv-group-row,
-.sfw-theme label.fv-group-row {
+.planner-theme .fv-group-row.action,
+.planner-theme summary.fv-group-row,
+.planner-theme label.fv-group-row {
   cursor: pointer;
   transition: background-color var(--fast);
 }
-.sfw-theme .fv-group-row.action:hover:not(:disabled),
-.sfw-theme summary.fv-group-row:hover,
-.sfw-theme label.fv-group-row:hover {
+.planner-theme .fv-group-row.action:hover:not(:disabled),
+.planner-theme summary.fv-group-row:hover,
+.planner-theme label.fv-group-row:hover {
   background: var(--hover);
 }
-.sfw-theme .fv-group-row.disabled {
+.planner-theme .fv-group-row.disabled {
   opacity: 0.45;
   pointer-events: none;
 }
-.sfw-theme .fv-group-icon {
+.planner-theme .fv-group-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -64,38 +64,38 @@
   background: var(--surface-2);
   color: var(--text-2);
 }
-.sfw-theme .fv-group-text {
+.planner-theme .fv-group-text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
-.sfw-theme .fv-group-label {
+.planner-theme .fv-group-label {
   font-size: 14px;
   font-weight: 500;
 }
-.sfw-theme .fv-group-label.accent {
+.planner-theme .fv-group-label.accent {
   color: var(--accent-text);
 }
-.sfw-theme .fv-group-sub {
+.planner-theme .fv-group-sub {
   color: var(--text-3);
   font-size: 12.5px;
   line-height: 1.45;
 }
-.sfw-theme .fv-group-sub code {
+.planner-theme .fv-group-sub code {
   font-size: 12px;
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
-.sfw-theme .fv-group-select {
+.planner-theme .fv-group-select {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: var(--text-2);
 }
-.sfw-theme .fv-group-select select {
+.planner-theme .fv-group-select select {
   appearance: none;
   -webkit-appearance: none;
   background: none;
@@ -106,32 +106,32 @@
   text-align: right;
   cursor: pointer;
 }
-.sfw-theme .fv-group-select select:focus-visible {
+.planner-theme .fv-group-select select:focus-visible {
   outline: 2px solid var(--accent-text);
   border-radius: 4px;
 }
-.sfw-theme .fv-details-caret {
+.planner-theme .fv-details-caret {
   color: var(--text-3);
   transition: transform var(--med) var(--ease);
 }
-.sfw-theme .fv-ns-details[open] .fv-details-caret {
+.planner-theme .fv-ns-details[open] .fv-details-caret {
   transform: rotate(90deg);
 }
-.sfw-theme .fv-ns-details-body {
+.planner-theme .fv-ns-details-body {
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 14px;
 }
 
-.sfw-theme .fv-ns-msg {
+.planner-theme .fv-ns-msg {
   margin: 8px 4px 0;
   font-size: 13px;
 }
-.sfw-theme .fv-ns-msg.ok { color: var(--success); }
-.sfw-theme .fv-ns-msg.err { color: var(--danger); }
+.planner-theme .fv-ns-msg.ok { color: var(--success); }
+.planner-theme .fv-ns-msg.err { color: var(--danger); }
 
-.sfw-theme .fv-savebar {
+.planner-theme .fv-savebar {
   position: sticky;
   bottom: 16px;
   z-index: 3;
@@ -151,19 +151,19 @@
 }
 
 @media (max-width: 760px) {
-  .sfw-theme .fv-group-row {
+  .planner-theme .fv-group-row {
     min-height: 60px;
   }
-  .sfw-theme .fv-group-label {
+  .planner-theme .fv-group-label {
     font-size: 15.5px;
   }
-  .sfw-theme .fv-group-sub {
+  .planner-theme .fv-group-sub {
     font-size: 13.5px;
   }
-  .sfw-theme .fv-group-select select {
+  .planner-theme .fv-group-select select {
     font-size: 16px;
   }
-  .sfw-theme .fv-savebar .fv-btn {
+  .planner-theme .fv-savebar .fv-btn {
     height: 40px;
     padding: 0 18px;
     font-size: 15px;
@@ -171,7 +171,7 @@
 }
 
 /* nudges */
-.sfw-theme .fv-group-row .fv-input.fv-ns-time {
+.planner-theme .fv-group-row .fv-input.fv-ns-time {
   flex: none;
   width: 9em;
   min-width: 0;
@@ -179,43 +179,43 @@
   padding: 0 8px;
   flex-shrink: 0;
 }
-.sfw-theme .fv-group-row.fv-ns-sub {
+.planner-theme .fv-group-row.fv-ns-sub {
   min-height: 48px;
   padding-left: 58px;
   gap: 8px;
 }
-.sfw-theme .fv-group-row.fv-ns-sub .fv-group-text {
+.planner-theme .fv-group-row.fv-ns-sub .fv-group-text {
   flex: 0 0 auto;
 }
-.sfw-theme .fv-group-row + .fv-group-row.fv-ns-sub {
+.planner-theme .fv-group-row + .fv-group-row.fv-ns-sub {
   border-top: none;
   padding-top: 0;
 }
-.sfw-theme .fv-ns-foot {
+.planner-theme .fv-ns-foot {
   margin-top: 8px;
   padding: 0 4px;
   color: var(--text-3);
   font-size: 12px;
 }
-.sfw-theme .fv-row-caret {
+.planner-theme .fv-row-caret {
   color: var(--text-3);
 }
 @media (max-width: 760px) {
-  .sfw-theme .fv-group-row.fv-ns-sub {
+  .planner-theme .fv-group-row.fv-ns-sub {
     padding-left: 58px;
   }
 }
 
 /* Phone: rows with a time picker put the picker on its own line under the text. */
 @media (max-width: 760px) {
-  .sfw-theme .fv-group-row:has(> .fv-ns-time) {
+  .planner-theme .fv-group-row:has(> .fv-ns-time) {
     flex-wrap: wrap;
     row-gap: 8px;
   }
-  .sfw-theme .fv-group-row:has(> .fv-ns-time) > .fv-group-text {
+  .planner-theme .fv-group-row:has(> .fv-ns-time) > .fv-group-text {
     flex: 1 1 calc(100% - 110px);
   }
-  .sfw-theme .fv-group-row > .fv-input.fv-ns-time {
+  .planner-theme .fv-group-row > .fv-input.fv-ns-time {
     order: 10;
     margin-left: 44px;
   }

@@ -11,7 +11,9 @@
     "server": "node server/index.js",
     "start": "node server/index.js",
     "electron": "electron .",
-    "package": "npm run build && electron-builder --linux AppImage"
+    "package": "npm run build && electron-builder --linux AppImage",
+    "test": "node --test test/*.test.js && bash test/smoke.sh && node test/google/test-sync.mjs",
+    "test:ui": "bash test/run-ui.sh"
   },
   "keywords": [
     "electron",
