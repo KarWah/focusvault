@@ -35,7 +35,10 @@ app.use('/api', (req, res, next) => {
 
 // ---------- general ----------
 app.get('/api/client', (req, res) => res.json({ local: isLocal(req) }));
-app.get('/api/health', (req, res) => res.json({ ok: true }));
+// REVISION is written by deploy/autodeploy.sh into each release, so the deploy can check that the
+// server answering is the commit it just switched to.
+const REVISION = (() => { try { return fs.readFileSync(path.join(__dirname, '..', 'REVISION'), 'utf8').trim(); } catch { return null; } })();
+app.get('/api/health', (req, res) => res.json({ ok: true, revision: REVISION }));
 
 // ---------- app login (public mode only) ----------
 // First-run account creation needs a one-time setup code printed to the server log (or set via
