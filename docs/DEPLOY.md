@@ -34,7 +34,7 @@ Each run of `deploy/autodeploy.sh`:
    If any step fails, nothing changes and the commit is marked as failed (not retried).
 3. Snapshots `vault.sqlite` (with `VACUUM INTO`, safe while the server runs) and the Google sync
    secret into `~/.local/state/focusvault/backups/` (the newest 10 are kept). Vault blobs are not
-   copied: back them up separately (see the README).
+   copied: back them up separately (see [SETUP.md](SETUP.md#data--backups)).
 4. Points `current` at the new release and restarts the service.
 5. Waits for `/api/health` to report the new commit. If it doesn't within 30 s, it switches back
    to the previous release, restarts again and marks the commit as failed.
