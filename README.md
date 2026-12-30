@@ -105,6 +105,9 @@ journalctl --user -u focusvault -f       # logs
 systemctl --user disable --now focusvault
 ```
 
+To have every push to `main` deployed automatically (build, test, switch, health check, rollback),
+see **Auto-deploy** in [docs/DEPLOY.md](docs/DEPLOY.md).
+
 The unit runs only the headless server (`node server/index.js`) with `NODE_ENV=production`,
 `NODE_OPTIONS=--max-old-space-size=192`, `MemoryHigh=300M`, `MemoryMax=450M`,
 `Restart=on-failure` and `RestartSec=5`. The desktop shell is not part of the service. Start it

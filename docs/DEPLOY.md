@@ -9,7 +9,72 @@ There are two ways to run it.
 | Reachable from | This machine + your Tailscale devices | Anywhere, via your domain (HTTPS) |
 | Login | None for todos (only your devices can connect); vault password for the vault | App account (username + password) for everything, plus the vault password |
 | Needs the PC on | Yes (unless the home server is always on) | No |
-| Setup | `install-service.sh` + `tailscale serve --bg 3000` (see README) | Docker Compose below |
+| Setup | `install-service.sh` or auto-deploy (below) + `tailscale serve --bg 3000` | Docker Compose below |
+
+## Auto-deploy on your own PC (continuous deployment)
+
+Instead of running the server from your working copy, it can run from a deploy folder that
+follows a branch on GitHub. Every push to `main` then reaches the server within about 5 minutes,
+but only after it has built and passed the tests on the machine itself.
+
+```
+git push ──▶ GitHub (CI: lint, audit, build, tests)
+                │
+                ▼  every 5 min, focusvault-deploy.timer on your PC pulls (no inbound access needed)
+   ~/.local/share/focusvault/
+     repo.git/            bare clone
+     releases/<sha>/      npm ci → build → npm test, in isolation from the live app
+     current ──▶ releases/<sha>     atomic switch, then `systemctl --user restart focusvault`
+```
+
+Each run of `deploy/autodeploy.sh`:
+
+1. Fetches the branch. Nothing new: exits.
+2. Exports the commit into `releases/<sha>/`, runs `npm ci`, `npm run build` and `npm test` there.
+   If any step fails, nothing changes and the commit is marked as failed (not retried).
+3. Snapshots `vault.sqlite` (with `VACUUM INTO`, safe while the server runs) and the Google sync
+   secret into `~/.local/state/focusvault/backups/` (the newest 10 are kept). Vault blobs are not
+   copied: back them up separately (see the README).
+4. Points `current` at the new release and restarts the service.
+5. Waits for `/api/health` to report the new commit. If it doesn't within 30 s, it switches back
+   to the previous release, restarts again and marks the commit as failed.
+
+The newest 3 releases are kept, so a manual rollback is `ln -sfn releases/<sha> current` plus a
+restart.
+
+### Setup
+
+```bash
+deploy/install-autodeploy.sh                 # default: this repo's origin as https, branch main
+systemctl --user daemon-reload
+systemctl --user restart focusvault          # now runs from ~/.local/share/focusvault/current
+systemctl --user enable --now focusvault-deploy.timer
+```
+
+The installer clones the repo, does the first build and installs the units. It does not restart
+or enable anything; it saves your previous `focusvault.service` as
+`focusvault.service.before-autodeploy`.
+
+**Private repo:** the timer has no access to your SSH agent, so use a read-only deploy key:
+
+```bash
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/focusvault_deploy -C focusvault-deploy
+# GitHub → repo → Settings → Deploy keys → add ~/.ssh/focusvault_deploy.pub (read-only)
+FOCUSVAULT_DEPLOY_SSH_KEY=~/.ssh/focusvault_deploy deploy/install-autodeploy.sh git@github.com:<you>/<repo>.git
+```
+
+### Day to day
+
+```bash
+journalctl --user -u focusvault-deploy -f    # deploy log
+systemctl --user start focusvault-deploy     # deploy now instead of waiting
+cat ~/.local/share/focusvault/failed         # commit that failed (its build log is next to releases/)
+rm ~/.local/share/focusvault/failed          # retry it, e.g. after a network error during npm ci
+curl -s http://127.0.0.1:3000/api/health     # {"ok":true,"revision":"<sha>"}
+```
+
+The timer runs the copy of `autodeploy.sh` the installer put in the deploy folder, so a commit can
+never break the deploy mechanism itself. Re-run the installer after changing the script.
 
 ## Hosted with Docker Compose (VPS)
 

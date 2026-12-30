@@ -1,0 +1,11 @@
+# Check for a new commit on the deploy branch 2 minutes after login, then 5 minutes after each run.
+[Unit]
+Description=FocusVault auto-deploy check
+
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target
