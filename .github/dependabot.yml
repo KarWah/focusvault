@@ -1,0 +1,17 @@
+# Weekly dependency update PRs; CI (lint, audit, build, tests) runs on each one.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # react and react-dom must always move together (each alone fails to install)
+      react:
+        patterns: ["react", "react-dom"]
+      dev-dependencies:
+        dependency-type: development
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

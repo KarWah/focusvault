@@ -1,0 +1,16 @@
+# FocusVault auto-deploy — systemd *user* unit (template, filled in by deploy/install-autodeploy.sh).
+# Runs deploy/autodeploy.sh once; focusvault-deploy.timer starts it every few minutes.
+[Unit]
+Description=FocusVault auto-deploy (pull, build, test, switch, health-check)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=__PATH__
+Environment=FOCUSVAULT_DEPLOY_BRANCH=__BRANCH__
+__SSH_KEY_ENV__
+ExecStart=__ROOT__/autodeploy.sh
+# Builds are heavy; keep them from starving the desktop.
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=20min

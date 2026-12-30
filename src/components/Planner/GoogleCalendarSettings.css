@@ -1,0 +1,252 @@
+/* Settings → Integrations → Google Calendar. Builds on the grouped-list styles in NotificationSettings.css. */
+.planner-theme .fv-gc {
+  display: flex;
+  flex-direction: column;
+}
+.planner-theme .fv-gc .fv-group + .fv-group,
+.planner-theme .fv-gc .fv-ns-msg + .fv-group {
+  margin-top: 12px;
+}
+.planner-theme .fv-gc > .fv-group-title {
+  margin-top: 20px;
+}
+.planner-theme .fv-gc-brand {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.planner-theme .fv-group-icon.danger,
+.planner-theme .fv-group-label.danger {
+  color: var(--danger);
+}
+.planner-theme .fv-group-icon.danger {
+  background: var(--danger-soft);
+}
+
+.planner-theme .fv-gc-pill {
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.planner-theme .fv-gc-pill.ok {
+  background: rgba(62, 207, 142, 0.1);
+  box-shadow: none;
+  color: var(--success);
+}
+.planner-theme .fv-gc-pill.warn {
+  background: rgba(242, 163, 58, 0.12);
+  box-shadow: none;
+  color: var(--warning);
+}
+
+.planner-theme .fv-gc-alert .fv-group-icon {
+  background: rgba(242, 163, 58, 0.12);
+  color: var(--warning);
+}
+.planner-theme .fv-gc-caret {
+  color: var(--text-3);
+}
+.planner-theme .fv-gc-spin {
+  animation: fv-gc-spin 0.9s linear infinite;
+}
+@keyframes fv-gc-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* "Write to" select: never squeeze the label */
+.planner-theme .fv-gc-write .fv-group-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+}
+.planner-theme .fv-gc-write .fv-group-select select {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* setup body */
+.planner-theme .fv-gc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.planner-theme .fv-group-row + .fv-gc-body,
+.planner-theme .fv-gc-body + .fv-group-row {
+  border-top: 1px solid var(--border);
+}
+.planner-theme .fv-gc-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.planner-theme .fv-gc-steps li::marker {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.planner-theme .fv-gc-steps strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.planner-theme .fv-gc-steps a {
+  color: var(--accent-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.planner-theme .fv-gc-steps a:hover {
+  text-decoration: underline;
+}
+.planner-theme .fv-gc-steps code,
+.planner-theme .fv-gc-warn code {
+  font-size: 12.5px;
+  color: var(--text);
+}
+.planner-theme .fv-gc-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--r);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.planner-theme .fv-gc-copy code {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  word-break: break-all;
+  color: var(--text);
+  font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+  font-size: 12.5px;
+}
+.planner-theme .fv-gc-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--warning);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.planner-theme .fv-gc-warn svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.planner-theme .fv-gc-more summary {
+  cursor: pointer;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.planner-theme .fv-gc-more summary:hover {
+  color: var(--text-2);
+}
+.planner-theme .fv-gc-more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.planner-theme .fv-gc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 2px;
+}
+.planner-theme .fv-gc-form .fv-ns-msg {
+  margin: 0;
+}
+.planner-theme .fv-gc-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* calendars to show */
+.planner-theme .fv-gc-cal {
+  min-height: 48px;
+}
+.planner-theme .fv-gc-dot {
+  width: 10px;
+  height: 10px;
+  margin: 0 11px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+.planner-theme .fv-gc-check {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  background: var(--bg);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color var(--fast), box-shadow var(--fast);
+}
+.planner-theme .fv-gc-check:checked {
+  background: var(--accent);
+  box-shadow: none;
+}
+.planner-theme .fv-gc-check:checked::after {
+  content: '';
+  width: 10px;
+  height: 6px;
+  margin-top: -2px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(-45deg);
+}
+.planner-theme .fv-gc-check:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.planner-theme .fv-gc-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 4px 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.planner-theme .fv-gc-advanced {
+  margin-top: 24px;
+}
+.planner-theme .fv-gc-advanced > .fv-group-row + .fv-group-row,
+.planner-theme .fv-gc-advanced > summary + .fv-group-row {
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  .planner-theme .fv-gc-steps {
+    font-size: 14.5px;
+  }
+  .planner-theme .fv-gc-copy code {
+    font-size: 13px;
+  }
+  .planner-theme .fv-gc-check {
+    width: 22px;
+    height: 22px;
+  }
+  .planner-theme .fv-gc-actions .fv-btn {
+    height: 40px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
+}

@@ -1,0 +1,24 @@
+# FocusVault server — systemd *user* unit (template).
+# install-service.sh fills in __REPO_DIR__ and __NODE__ and copies this to
+# ~/.config/systemd/user/focusvault.service. It is NOT enabled automatically.
+[Unit]
+Description=FocusVault server (todo, calendar, file vault) on 127.0.0.1:3000
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=__REPO_DIR__
+ExecStart=__NODE__ __REPO_DIR__/server/index.js
+Restart=on-failure
+RestartSec=5
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=192
+# Hard memory ceiling: throttle at 300M, kill at 450M (then Restart=on-failure brings it back).
+MemoryHigh=300M
+MemoryMax=450M
+TimeoutStopSec=15
+# Light hardening.
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
